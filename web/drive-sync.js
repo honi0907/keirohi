@@ -131,7 +131,7 @@
       `name='${fileName.replace(/'/g, "\\'")}' and '${folderId}' in parents and trashed=false`
     );
     const res = await driveFetch(
-      `/files?q=${q}&fields=files(id,name,modifiedTime)&spaces=drive`
+      `/files?q=${q}&fields=files(id,name,modifiedTime,md5Checksum)&spaces=drive`
     );
     const data = await res.json();
     return data.files?.[0] || null;
@@ -170,8 +170,88 @@
     return res.json();
   }
 
+  const DRIVE_PREFS_KEY = "keirohi-drive-sync-v1";
+  const SYNC_FILE_NAME = "keirohi-sync.json";
+
+  function loadDrivePrefs() {
+    try {
+      const raw = localStorage.getItem(DRIVE_PREFS_KEY);
+      if (!raw) {
+        return { folderName: "通勤経路費", lastSyncedLocalContentHash: "", lastSyncedRemoteMd5: "", lastSyncedAt: "" };
+      }
+      return { folderName: "通勤経路費", lastSyncedLocalContentHash: "", lastSyncedRemoteMd5: "", lastSyncedAt: "", ...JSON.parse(raw) };
+    } catch {
+      return { folderName: "通勤経路費", lastSyncedLocalContentHash: "", lastSyncedRemoteMd5: "", lastSyncedAt: "" };
+    }
+  }
+
+  function saveDrivePrefs(prefs) {
+    localStorage.setItem(DRIVE_PREFS_KEY, JSON.stringify(prefs));
+  }
+
+  async function sha256HexFromData(data) {
+    const normalized = {
+      entrySets: data.entrySets,
+      patterns: data.patterns,
+      fareMemory: data.fareMemory,
+      selectedPatternId: data.selectedPatternId ?? null,
+    };
+    const json = JSON.stringify(normalized);
+    const bytes = new TextEncoder().encode(json);
+    const hash = await crypto.subtle.digest("SHA-256", bytes);
+    return Array.from(new Uint8Array(hash))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+  }
+
+  async function hashShareJson(shareJson) {
+    const bundle = JSON.parse(shareJson);
+    if (!bundle?.data) {
+      throw new Error("data が空です。");
+    }
+    return sha256HexFromData(bundle.data);
+  }
+
+  function resolveSyncAction(localHash, prefs, remoteMd5) {
+    const lastLocal = prefs.lastSyncedLocalContentHash || null;
+    const lastRemote = prefs.lastSyncedRemoteMd5 || null;
+    const localDirty = !lastLocal || lastLocal !== localHash;
+    const remoteExists = !!remoteMd5;
+    const remoteDirty =
+      remoteExists && (!lastRemote || lastRemote.toLowerCase() !== remoteMd5.toLowerCase());
+    if (!remoteExists) {
+      return localDirty ? "upload" : "noop";
+    }
+    if (localDirty && remoteDirty) {
+      return "conflict";
+    }
+    if (remoteDirty) {
+      return "download";
+    }
+    if (localDirty) {
+      return "upload";
+    }
+    return "noop";
+  }
+
+  function formatDriveSyncTime(iso) {
+    if (!iso) {
+      return "未同期";
+    }
+    return new Date(iso).toLocaleString("ja-JP", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  }
+
   window.KeirohiDriveSync = {
     isConfigured: () => Boolean(getClientId()),
+    loadPrefs: loadDrivePrefs,
+    savePrefs: saveDrivePrefs,
+    formatSyncTime: formatDriveSyncTime,
     signIn: () => requestAccessToken().then(() => true),
     signOut: () => {
       clearToken();
@@ -216,6 +296,59 @@
       }
 
       return { folderId, downloadedAny };
+    },
+
+    /**
+     * keirohi-sync.json 1 ファイル同期（PC 版と同じ）。
+     * @param {object} hooks getShareJson, applyShareJson, createPreSyncBackup
+     */
+    async syncManualShare(folderName, hooks, conflictChoice) {
+      if (!getClientId()) {
+        throw new Error("google-config.js に Web 用 clientId を設定してください。");
+      }
+      const prefs = loadDrivePrefs();
+      prefs.folderName = folderName || prefs.folderName || "通勤経路費";
+      hooks.createPreSyncBackup();
+
+      let folder = await findFolderByName(prefs.folderName);
+      if (!folder) {
+        folder = await createFolder(prefs.folderName);
+      }
+      const remote = await findFileInFolder(folder.id, SYNC_FILE_NAME);
+      const localJson = hooks.getShareJson();
+      const localHash = await hashShareJson(localJson);
+      let action = resolveSyncAction(localHash, prefs, remote?.md5Checksum || null);
+
+      if (action === "conflict" && !conflictChoice) {
+        return { ok: false, needsConflict: true, message: "PC と Drive の両方でデータが変更されています。" };
+      }
+      if (action === "conflict") {
+        action = conflictChoice === "local" ? "upload" : "download";
+      }
+      if (action === "noop") {
+        prefs.lastSyncedAt = new Date().toISOString();
+        saveDrivePrefs(prefs);
+        return { ok: true, message: "Drive と既に同期済みです。" };
+      }
+      if (action === "download") {
+        if (!remote?.id) {
+          throw new Error("Drive に同期ファイルがありません。");
+        }
+        const text = await downloadFile(remote.id);
+        hooks.applyShareJson(text);
+        const hash = await hashShareJson(text);
+        prefs.lastSyncedLocalContentHash = hash;
+        prefs.lastSyncedRemoteMd5 = remote.md5Checksum || "";
+        prefs.lastSyncedAt = new Date().toISOString();
+        saveDrivePrefs(prefs);
+        return { ok: true, message: "Drive からデータを取り込みました。", reloaded: true };
+      }
+      const uploaded = await uploadFile(folder.id, SYNC_FILE_NAME, localJson, remote?.id);
+      prefs.lastSyncedLocalContentHash = localHash;
+      prefs.lastSyncedRemoteMd5 = uploaded.md5Checksum || "";
+      prefs.lastSyncedAt = new Date().toISOString();
+      saveDrivePrefs(prefs);
+      return { ok: true, message: "Drive にデータをアップロードしました。" };
     },
   };
 })();

@@ -1,4 +1,4 @@
-const CACHE_NAME = "keirohi-mobile-web-v12";
+const CACHE_NAME = "keirohi-mobile-web-v14";
 
 const PRECACHE_URLS = [
   "./manifest.webmanifest",
@@ -39,7 +39,14 @@ function isAppShellRequest(request) {
     return true;
   }
   const path = url.pathname;
-  return path.endsWith("index.html") || path.endsWith("version.json") || path.endsWith("sw.js");
+  return (
+    path.endsWith("index.html") ||
+    path.endsWith("version.json") ||
+    path.endsWith("sw.js") ||
+    path.endsWith("box-sync.js") ||
+    path.endsWith("drive-sync.js") ||
+    path.endsWith("google-config.js")
+  );
 }
 
 function cacheKeyFor(request) {
