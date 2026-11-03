@@ -12,25 +12,60 @@ namespace Keirohi.Avalonia.Views;
 public partial class SettingsView : UserControl
 {
     private static readonly string[] ThemePreferences = ["System", "Light", "Dark"];
-    private bool suppressThemeChange;
+    private bool suppressSettingsSave;
 
     public SettingsView()
     {
         InitializeComponent();
+        CardLabelBox.LostFocus += (_, _) => TryAutoSaveSettings();
+        DriveFolderNameBox.LostFocus += (_, _) => SaveDriveFolderName();
+        StatementDatePicker.SelectedDateChanged += (_, _) => TryAutoSaveSettings();
+        AutoFillFareToggle.IsCheckedChanged += (_, _) => TryAutoSaveSettings();
+        ShowSuicaPreviewPngAndPrintToggle.IsCheckedChanged += (_, _) => TryAutoSaveSettings();
     }
 
     public void OnNavigatedTo()
     {
+        suppressSettingsSave = true;
+        AppHost.State.EnsureStatementDateIsToday();
         var s = AppHost.State.Settings;
         CardLabelBox.Text = s.SuicaCardLabel;
         IsoDateHelper.SetFromIso(StatementDatePicker, s.StatementDate);
-        IsoDateHelper.EnsureTodayIfEmpty(StatementDatePicker);
-        suppressThemeChange = true;
         SelectThemePreference(s.ThemePreference);
-        suppressThemeChange = false;
         AutoFillFareToggle.IsChecked = s.AutoFillFareEnabled;
         ShowSuicaPreviewPngAndPrintToggle.IsChecked = s.ShowSuicaPreviewPngAndPrint;
+        suppressSettingsSave = false;
+        RefreshMobileWebQrImage();
         VersionText.Text = $"現在のバージョン: {AppVersionReader.GetCurrentVersion()}";
+        RefreshJsonImportBackupUi();
+        RefreshDriveSyncUi();
+        _ = RefreshDriveAccountEmailIfNeededAsync();
+    }
+
+    private void RefreshMobileWebQrImage()
+    {
+        var url = AppHost.State.Settings.MobileWebUrl;
+        MobileWebQrImage.Source = MobileWebQrCodeHelper.TryCreateBitmap(url);
+    }
+
+    private void TryAutoSaveSettings()
+    {
+        if (suppressSettingsSave)
+        {
+            return;
+        }
+
+        PersistSettings();
+        AppThemeHelper.Apply(AppHost.State.Settings);
+    }
+
+    private void RefreshJsonImportBackupUi()
+    {
+        var manifest = LocalDataSyncBackupService.GetPreSyncBackupManifest();
+        JsonImportBackupStatusText.Text = manifest is null
+            ? "取り込み前バックアップ: なし（JSON を読み込むと自動作成）"
+            : $"取り込み前バックアップ: {CloudSyncSettingsHelper.FormatBackupTime(manifest.CreatedAt)}";
+        RestoreJsonImportBackupButton.IsEnabled = LocalDataSyncBackupService.HasPreSyncBackup;
     }
 
     private async void ManualShareExport_Click(object? sender, RoutedEventArgs e)
@@ -49,6 +84,114 @@ public partial class SettingsView : UserControl
         var owner = TopLevel.GetTopLevel(this) as Window ?? AppHost.MainWindowInstance;
         var (success, message) = await ManualDataShareHelper.TryImportAsync(owner);
         UpdateStatusText.Text = message;
+        RefreshJsonImportBackupUi();
+    }
+
+    private void RefreshDriveSyncUi()
+    {
+        var prefs = CloudSyncSettingsHelper.LoadDrivePreferences();
+        DriveFolderNameBox.Text = string.IsNullOrWhiteSpace(prefs.FolderName) ? "通勤経路費" : prefs.FolderName;
+        var oauthOk = CloudSyncSettingsHelper.IsDriveClientConfigured;
+        DriveImportOAuthJsonButton.IsEnabled = !oauthOk;
+        DriveOAuthStatusText.Text = oauthOk
+            ? "OAuth JSON: 設定済み（通常は再取り込み不要）"
+            : $"OAuth JSON: 未設定（{CloudSyncSettingsHelper.ClientSecretsHintPath}）";
+        DriveSyncStatusText.Text = FormatDriveSyncStatusLine(prefs);
+    }
+
+    private static string FormatDriveSyncStatusLine(DriveSyncPreferences prefs)
+    {
+        var syncTime = CloudSyncSettingsHelper.FormatSyncTime(prefs.LastSyncedAt);
+        if (!prefs.Connected)
+        {
+            return $"未ログイン · 前回同期: {syncTime}";
+        }
+
+        if (!string.IsNullOrWhiteSpace(prefs.AccountEmail))
+        {
+            return $"ログイン: {prefs.AccountEmail} · 前回同期: {syncTime}";
+        }
+
+        return $"ログイン済み · 前回同期: {syncTime}";
+    }
+
+    private async Task RefreshDriveAccountEmailIfNeededAsync()
+    {
+        var prefs = CloudSyncSettingsHelper.LoadDrivePreferences();
+        if (!prefs.Connected || !string.IsNullOrWhiteSpace(prefs.AccountEmail))
+        {
+            return;
+        }
+
+        await CloudSyncSettingsHelper.TryRefreshDriveAccountEmailAsync();
+        RefreshDriveSyncUi();
+    }
+
+    private void SaveDriveFolderName()
+    {
+        CloudSyncSettingsHelper.SaveDriveFolderName(DriveFolderNameBox.Text ?? "");
+    }
+
+    private async void DriveImportOAuthJson_Click(object? sender, RoutedEventArgs e)
+    {
+        var owner = TopLevel.GetTopLevel(this) as Window ?? AppHost.MainWindowInstance;
+        var (ok, message) = await GoogleDriveClientSecretsHelper.TryImportFromPickerAsync(owner);
+        UpdateStatusText.Text = message;
+        RefreshDriveSyncUi();
+        if (ok)
+        {
+            await DialogService.ShowOkAsync("OAuth JSON", message, owner);
+        }
+    }
+
+    private async void DriveSignIn_Click(object? sender, RoutedEventArgs e)
+    {
+        SaveDriveFolderName();
+        var owner = TopLevel.GetTopLevel(this) as Window ?? AppHost.MainWindowInstance;
+        var (ok, message) = await CloudSyncSettingsHelper.TryDriveSignInAsync();
+        UpdateStatusText.Text = message;
+        RefreshDriveSyncUi();
+        if (!ok)
+        {
+            await DialogService.ShowOkAsync("Google ログイン", message, owner);
+        }
+    }
+
+    private async void DriveSignOut_Click(object? sender, RoutedEventArgs e)
+    {
+        await CloudSyncSettingsHelper.DriveSignOutAsync();
+        UpdateStatusText.Text = "Google からログアウトしました。";
+        RefreshDriveSyncUi();
+    }
+
+    private async void DriveSyncNow_Click(object? sender, RoutedEventArgs e)
+    {
+        SaveDriveFolderName();
+        var owner = TopLevel.GetTopLevel(this) as Window ?? AppHost.MainWindowInstance;
+        UpdateStatusText.Text = "Drive と同期しています…";
+        var message = await CloudSyncSettingsHelper.RunDriveSyncNowAsync(owner);
+        UpdateStatusText.Text = message;
+        RefreshDriveSyncUi();
+        RefreshJsonImportBackupUi();
+    }
+
+    private async void RestoreJsonImportBackup_Click(object? sender, RoutedEventArgs e)
+    {
+        var owner = TopLevel.GetTopLevel(this) as Window ?? AppHost.MainWindowInstance;
+        var ok = await DialogService.ShowConfirmAsync(
+            "取り込み前のデータに戻す",
+            "JSON 取り込みの直前に退避したデータに戻します。現在の明細・パターン・運賃履歴は上書きされます。よろしいですか？",
+            "戻す",
+            "キャンセル",
+            owner);
+        if (!ok)
+        {
+            return;
+        }
+
+        var (success, message) = await CloudSyncSettingsHelper.TryRestoreLocalAsync();
+        UpdateStatusText.Text = message;
+        RefreshJsonImportBackupUi();
     }
 
     private async void CheckUpdate_Click(object? sender, RoutedEventArgs e)
@@ -65,8 +208,11 @@ public partial class SettingsView : UserControl
         }
     }
 
-    private void StatementDateToday_Click(object? sender, RoutedEventArgs e) =>
+    private void StatementDateToday_Click(object? sender, RoutedEventArgs e)
+    {
         StatementDatePicker.SelectedDate = DateTime.Today;
+        TryAutoSaveSettings();
+    }
 
     private async void FareHistory_Click(object? sender, RoutedEventArgs e)
     {
@@ -81,21 +227,12 @@ public partial class SettingsView : UserControl
 
     private void ThemeCombo_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (suppressThemeChange || ThemeCombo.SelectedIndex < 0)
+        if (suppressSettingsSave || ThemeCombo.SelectedIndex < 0)
         {
             return;
         }
 
-        PersistSettings();
-        AppThemeHelper.Apply(AppHost.State.Settings);
-        UpdateStatusText.Text = $"外観を{ThemeLabel(AppHost.State.Settings.ThemePreference)}にしました。";
-    }
-
-    private void Save_Click(object? sender, RoutedEventArgs e)
-    {
-        PersistSettings();
-        AppThemeHelper.Apply(AppHost.State.Settings);
-        UpdateStatusText.Text = "設定を保存しました。";
+        TryAutoSaveSettings();
     }
 
     private void PersistSettings()
@@ -120,7 +257,19 @@ public partial class SettingsView : UserControl
             PrintMarginBottom = current.PrintMarginBottom,
             PrintLayoutDefaultsV2Applied = current.PrintLayoutDefaultsV2Applied,
             ReleaseNotesAcknowledgedVersion = current.ReleaseNotesAcknowledgedVersion,
+            MobileWebUrl = current.MobileWebUrl,
         });
+    }
+
+    private void OpenMobileWebUrl_Click(object? sender, RoutedEventArgs e)
+    {
+        if (!MobileWebUrlDefaults.TryCreateUri(AppHost.State.Settings.MobileWebUrl, out var uri))
+        {
+            UpdateStatusText.Text = "URL の形式が正しくありません（https:// で始まる必要があります）。";
+            return;
+        }
+
+        BrowserLauncher.OpenUri(uri);
     }
 
     private async void ReleaseNotesHistory_Click(object? sender, RoutedEventArgs e)

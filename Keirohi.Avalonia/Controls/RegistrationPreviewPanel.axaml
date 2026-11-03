@@ -94,8 +94,9 @@
         </Border>
 
         <Border Grid.Row="3" Padding="2" CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource ThemeBorderLowBrush}">
-          <ListBox x:Name="EntryList" Padding="0" SelectionChanged="EntryList_SelectionChanged"
-                   ToolTip.Tip="行をドラッグして並べ替え。右クリックで日付位置へ移動">
+          <ListBox x:Name="EntryList" Padding="0" SelectionMode="Multiple"
+                   SelectionChanged="EntryList_SelectionChanged"
+                   ToolTip.Tip="Ctrl／Shift で複数選択。ドラッグで並べ替え。右クリックで日付位置へ移動">
             <ListBox.ContextMenu>
               <ContextMenu>
                 <MenuItem Header="正しい日付へ移動" Click="MoveToCorrectDate_Click"/>

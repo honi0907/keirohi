@@ -97,6 +97,7 @@ public sealed partial class SettingsPage : Page
             PrintMarginTop = current.PrintMarginTop,
             PrintMarginBottom = current.PrintMarginBottom,
             PrintLayoutDefaultsV2Applied = current.PrintLayoutDefaultsV2Applied,
+            MobileWebUrl = current.MobileWebUrl,
         });
     }
 

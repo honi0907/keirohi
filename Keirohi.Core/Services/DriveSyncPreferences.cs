@@ -6,7 +6,7 @@ public sealed class DriveSyncPreferences
 {
     public bool Connected { get; set; }
 
-    public string FolderName { get; set; } = "";
+    public string FolderName { get; set; } = "通勤経路費";
 
     /// <summary>Drive 上のフォルダ ID（API 用）。</summary>
     public string FolderId { get; set; } = "";
@@ -14,6 +14,13 @@ public sealed class DriveSyncPreferences
     public string? AccountEmail { get; set; }
 
     public DateTimeOffset? LastSyncedAt { get; set; }
+
+    public string SyncFileId { get; set; } = "";
+
+    public string? LastSyncedLocalContentHash { get; set; }
+
+    /// <summary>Drive ファイルの md5Checksum（リモート変更検知用）。</summary>
+    public string? LastSyncedRemoteMd5 { get; set; }
 }
 
 public static class DriveSyncPreferencesStore

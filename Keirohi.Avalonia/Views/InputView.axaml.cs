@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Keirohi_App.Helpers;
 using Keirohi_App.Models;
 using Keirohi_App.Services;
 using Keirohi.Avalonia.Helpers;
@@ -211,13 +212,11 @@ public partial class InputView : UserControl
             Mode = GetSelectedMode(),
         });
 
-        DepartureBox.Text = "";
-        ArrivalBox.Text = "";
         AmountBox.Text = "";
         NoteBox.Text = "";
         FareHint.Text = "";
         amountTouched = false;
-        DestinationBox.Text = destination;
+        ScheduleFareLookup();
         RefreshLimitUi();
         if (wasBelowLimit && AppHost.State.Entries.Count >= AppStateService.MaxSuicaEntries)
         {
@@ -226,6 +225,29 @@ public partial class InputView : UserControl
         }
 
         return "1件を明細に登録しました。";
+    }
+
+    private async void ReverseRouteInput_Click(object? sender, RoutedEventArgs e)
+    {
+        var departure = DepartureBox.Text?.Trim() ?? "";
+        var arrival = ArrivalBox.Text?.Trim() ?? "";
+        if (string.IsNullOrEmpty(departure) && string.IsNullOrEmpty(arrival))
+        {
+            await DialogService.ShowOkAsync("逆パターン", "出発と到着のどちらかを入力してください。");
+            return;
+        }
+
+        DepartureBox.Text = arrival;
+        ArrivalBox.Text = departure;
+
+        var destination = DestinationBox.Text?.Trim() ?? "";
+        if (!string.IsNullOrEmpty(destination))
+        {
+            DestinationBox.Text = RoutePatternReverseHelper.ReverseName(destination);
+        }
+
+        amountTouched = false;
+        ScheduleFareLookup();
     }
 
     private async void OpenYahooTransit_Click(object? sender, RoutedEventArgs e)

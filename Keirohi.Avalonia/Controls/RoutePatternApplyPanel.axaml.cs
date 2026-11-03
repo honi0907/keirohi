@@ -18,10 +18,7 @@ public partial class RoutePatternApplyPanel : UserControl
 
     private void SyncDestinationFromSelection()
     {
-        if (string.IsNullOrWhiteSpace(ApplyDestinationBox.Text) && draft.Selected is not null)
-        {
-            ApplyDestinationBox.Text = draft.Selected.Name.Trim();
-        }
+        ApplyDestinationBox.Text = draft.Selected?.Name.Trim() ?? "";
     }
 
     public async Task<string?> TryApplyToEntriesAsync()
@@ -54,9 +51,7 @@ public partial class RoutePatternApplyPanel : UserControl
         }
 
         var room = SuicaEntryLimitHelper.Remaining;
-        var destination = string.IsNullOrWhiteSpace(ApplyDestinationBox.Text)
-            ? pattern.Name.Trim()
-            : ApplyDestinationBox.Text.Trim();
+        var destination = pattern.Name.Trim();
 
         var patternForExpand = RoutePatternDraftService.ClonePattern(pattern);
         var expanded = await RoutePatternExpander.ExpandAsync(
@@ -92,7 +87,7 @@ public partial class RoutePatternApplyPanel : UserControl
 
         var countBefore = AppHost.State.Entries.Count;
         var added = AppHost.State.AddEntries(expanded.Entries);
-        ApplyDestinationBox.Text = destination;
+        SyncDestinationFromSelection();
 
         var message = $"{added}件を一覧に追加しました。";
         if (expanded.UnresolvedLegs.Count > 0)

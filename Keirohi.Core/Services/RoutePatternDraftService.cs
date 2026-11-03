@@ -165,13 +165,34 @@ public sealed class RoutePatternDraftService
             return;
         }
 
-        draft.Remove(Selected);
+        DeletePatterns([Selected]);
+    }
+
+    public void DeletePatterns(IReadOnlyList<RoutePattern> patterns)
+    {
+        if (patterns.Count == 0)
+        {
+            return;
+        }
+
+        var toRemove = patterns.Where(draft.Contains).Distinct().ToList();
+        if (toRemove.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var pattern in toRemove)
+        {
+            draft.Remove(pattern);
+        }
+
         if (draft.Count == 0)
         {
             draft.Add(NewPattern());
         }
 
-        SetSelected(draft[0], raiseSelection: false);
+        var next = draft.FirstOrDefault(p => !toRemove.Contains(p)) ?? draft[0];
+        SetSelected(next, raiseSelection: false);
         RaiseAll();
     }
 

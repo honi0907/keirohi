@@ -36,4 +36,7 @@ public sealed class AppSettings
 
     /// <summary>更新履歴ポップアップを確認済みとしたバージョン（これより新しい版で再表示）。</summary>
     public string ReleaseNotesAcknowledgedVersion { get; set; } = "";
+
+    /// <summary>モバイル Web（PWA）の公開 URL。スマホで開く・ホーム画面に追加する先。</summary>
+    public string MobileWebUrl { get; set; } = "https://honi0907.github.io/keirohi/";
 }

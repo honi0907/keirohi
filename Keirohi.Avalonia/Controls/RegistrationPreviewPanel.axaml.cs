@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Keirohi_App.Models;
 using Keirohi_App.Services;
 using Keirohi.Avalonia.Helpers;
@@ -148,7 +149,8 @@ public partial class RegistrationPreviewPanel : UserControl
 
     private void ReloadEntries()
     {
-        var selectedId = EntryList.SelectedItem is TripEntryItem selected ? selected.Id : null;
+        var selectedIds = GetSelectedEntryItems().Select(i => i.Id).ToHashSet();
+        var focusEntryId = AppHost.State.ConsumeLastAddedEntryIdForUiFocus();
         Items.Clear();
         var dateOrderAnomalyIds = DateFormatHelper.GetDateOrderAnomalyEntryIds(AppHost.State.Entries);
         string? lastDate = null;
@@ -173,10 +175,26 @@ public partial class RegistrationPreviewPanel : UserControl
             Items.Add(item);
         }
 
-        UpdateEntrySelectionStates();
-        if (selectedId is not null)
+        if (!string.IsNullOrEmpty(focusEntryId))
         {
-            Reselect(selectedId);
+            ReselectEntryIds([focusEntryId]);
+        }
+        else
+        {
+            ReselectEntryIds(selectedIds);
+        }
+
+        UpdateEntrySelectionStates();
+
+        if (!string.IsNullOrEmpty(focusEntryId))
+        {
+            var focusItem = Items.FirstOrDefault(i => i.Id == focusEntryId);
+            if (focusItem is not null)
+            {
+                Dispatcher.UIThread.Post(
+                    () => EntryList.ScrollIntoView(focusItem),
+                    DispatcherPriority.Loaded);
+            }
         }
 
         var export = DateFormatHelper.EntriesForSuicaSheet(AppHost.State.Entries);
@@ -298,19 +316,36 @@ public partial class RegistrationPreviewPanel : UserControl
         }
     }
 
+    private IReadOnlyList<TripEntryItem> GetSelectedEntryItems() =>
+        EntryList.SelectedItems?.OfType<TripEntryItem>().ToList() ?? [];
+
     private TripEntry? GetSelectedEntry()
     {
-        if (EntryList.SelectedItem is not TripEntryItem item)
+        var items = GetSelectedEntryItems();
+        if (items.Count != 1)
         {
             return null;
         }
 
-        return AppHost.State.Entries.FirstOrDefault(e => e.Id == item.Id);
+        return AppHost.State.Entries.FirstOrDefault(e => e.Id == items[0].Id);
     }
 
     private async void EditSelected_Click(object? sender, RoutedEventArgs e)
     {
-        var entry = GetSelectedEntry();
+        var items = GetSelectedEntryItems();
+        if (items.Count == 0)
+        {
+            await DialogService.ShowOkAsync("編集", "行を選択してください。");
+            return;
+        }
+
+        if (items.Count > 1)
+        {
+            await DialogService.ShowOkAsync("編集", "編集は1行ずつです。1件だけ選択してください。");
+            return;
+        }
+
+        var entry = AppHost.State.Entries.FirstOrDefault(e => e.Id == items[0].Id);
         if (entry is null)
         {
             await DialogService.ShowOkAsync("編集", "行を選択してください。");
@@ -350,7 +385,7 @@ public partial class RegistrationPreviewPanel : UserControl
 
     private void DeleteSelected_Click(object? sender, RoutedEventArgs e)
     {
-        if (EntryList.SelectedItem is TripEntryItem item)
+        foreach (var item in GetSelectedEntryItems())
         {
             AppHost.State.RemoveEntry(item.Id);
         }
@@ -375,12 +410,27 @@ public partial class RegistrationPreviewPanel : UserControl
         }
     }
 
-    private void Reselect(string id)
+    private void Reselect(string id) => ReselectEntryIds([id]);
+
+    private void ReselectEntryIds(IReadOnlyCollection<string> ids)
     {
-        var index = Items.ToList().FindIndex(i => i.Id == id);
-        if (index >= 0)
+        if (EntryList.SelectedItems is not { } selectedItems)
         {
-            EntryList.SelectedIndex = index;
+            return;
+        }
+
+        selectedItems.Clear();
+        if (ids.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var item in Items)
+        {
+            if (ids.Contains(item.Id))
+            {
+                selectedItems.Add(item);
+            }
         }
     }
 
@@ -389,10 +439,10 @@ public partial class RegistrationPreviewPanel : UserControl
 
     private void UpdateEntrySelectionStates()
     {
-        var selectedId = EntryList.SelectedItem is TripEntryItem selected ? selected.Id : null;
+        var selectedIds = GetSelectedEntryItems().Select(i => i.Id).ToHashSet();
         foreach (var item in Items)
         {
-            item.IsSelected = item.Id == selectedId;
+            item.IsSelected = selectedIds.Contains(item.Id);
         }
     }
 

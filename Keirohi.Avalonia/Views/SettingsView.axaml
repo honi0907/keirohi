@@ -1,48 +1,234 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="Keirohi.Avalonia.Views.SettingsView">
-  <ScrollViewer Padding="16,12,16,20">
-    <StackPanel MaxWidth="400" Spacing="12">
+             x:Class="Keirohi.Avalonia.Views.SettingsView"
+             MinHeight="0"
+             HorizontalAlignment="Stretch"
+             VerticalAlignment="Stretch">
+  <UserControl.Styles>
+    <Style Selector="Border.settingsSection">
+      <Setter Property="Padding" Value="12"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="BorderBrush" Value="#FFD8D8D8"/>
+      <Setter Property="Background" Value="#FFF8F8F8"/>
+      <Setter Property="VerticalAlignment" Value="Stretch"/>
+    </Style>
+    <Style Selector="Border.settingsSyncGroup">
+      <Setter Property="Padding" Value="14"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="BorderBrush" Value="#FFC8D4E8"/>
+      <Setter Property="Background" Value="#FFF4F7FC"/>
+    </Style>
+    <Style Selector="TextBlock.settingsGroupTitle">
+      <Setter Property="FontSize" Value="15"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Margin" Value="0,4,0,0"/>
+    </Style>
+    <Style Selector="TextBlock.settingsGroupHint">
+      <Setter Property="Opacity" Value="0.72"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="Margin" Value="0,0,0,4"/>
+    </Style>
+    <Style Selector="Button.settingsActionButton">
+      <Setter Property="MinHeight" Value="36"/>
+      <Setter Property="Height" Value="36"/>
+      <Setter Property="Padding" Value="10,0"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="VerticalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+  </UserControl.Styles>
+  <Grid MinHeight="0">
+    <ScrollViewer x:Name="SettingsScrollViewer"
+                  MinHeight="0"
+                  VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled"
+                  HorizontalAlignment="Stretch"
+                  VerticalAlignment="Stretch"
+                  Padding="16,12,16,24">
+      <StackPanel Spacing="12" Margin="0,0,0,72" MaxWidth="640" HorizontalAlignment="Left">
       <TextBlock FontSize="20" FontWeight="SemiBold" Text="設定"/>
-      <TextBox x:Name="CardLabelBox" Watermark="Suica カード表示（明細右上）"/>
-      <TextBlock Opacity="0.85" Text="明細下段の日付"/>
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-        <CalendarDatePicker x:Name="StatementDatePicker" Grid.Column="0"
-                            HorizontalAlignment="Stretch" MinHeight="36"
-                            Watermark="日付を選択" IsTodayHighlighted="True"/>
-        <Button Grid.Column="1" Content="今日" MinHeight="36" VerticalAlignment="Stretch"
-                Click="StatementDateToday_Click"/>
+
+      <TextBlock Classes="settingsGroupTitle" Text="一般"/>
+      <TextBlock Classes="settingsGroupHint" TextWrapping="Wrap">
+        この PC 上の表示・入力・外観と、<LineBreak/>
+        スマホ版の開き方（Drive 同期とは別です）。
+      </TextBlock>
+
+      <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto"
+            ColumnSpacing="12" RowSpacing="12">
+        <Border Grid.Row="0" Grid.Column="0" Classes="settingsSection"
+                HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+          <StackPanel Spacing="8">
+            <TextBlock FontSize="16" FontWeight="SemiBold" Text="明細"/>
+            <TextBlock Opacity="0.75" Text="Suica 明細の表示内容" TextWrapping="Wrap"/>
+            <TextBox x:Name="CardLabelBox" Watermark="Suica カード表示（明細右上）"/>
+            <TextBlock Opacity="0.85" Text="明細下段の日付"/>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <CalendarDatePicker x:Name="StatementDatePicker" Grid.Column="0"
+                                  HorizontalAlignment="Stretch" MinHeight="36"
+                                  Watermark="日付を選択" IsTodayHighlighted="True"/>
+              <Button Grid.Column="1" Content="今日" MinHeight="36" VerticalAlignment="Stretch"
+                      Click="StatementDateToday_Click"/>
+            </Grid>
+            <CheckBox x:Name="ShowSuicaPreviewPngAndPrintToggle"
+                      Content="明細プレビューで PNG 保存と印刷を表示"/>
+            <TextBlock Opacity="0.75" FontSize="12" TextWrapping="Wrap">
+              オフのときは PDF 保存のみ。<LineBreak/>
+              印刷位置の調整が必要なときだけオン。
+            </TextBlock>
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Row="0" Grid.Column="1" Classes="settingsSection"
+                HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+          <StackPanel Spacing="8">
+            <TextBlock FontSize="16" FontWeight="SemiBold" Text="入力"/>
+            <TextBlock Opacity="0.75" Text="区間入力時の運賃まわり" TextWrapping="Wrap"/>
+            <CheckBox x:Name="AutoFillFareToggle" Content="運賃の自動入力"/>
+            <TextBlock Opacity="0.75" FontSize="12" TextWrapping="Wrap">
+              過去に入力した区間の金額を、<LineBreak/>
+              出発・到着入力時に自動で入れます。
+            </TextBlock>
+            <Button Content="運賃の履歴…" HorizontalAlignment="Left" MinHeight="36"
+                    Click="FareHistory_Click"/>
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Row="1" Grid.Column="0" Classes="settingsSection"
+                HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+          <Grid RowDefinitions="Auto,*,Auto">
+            <TextBlock Grid.Row="0" FontSize="16" FontWeight="SemiBold" Text="スマホ版"/>
+            <Grid Grid.Row="1" ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="0,8,0,8">
+              <Image x:Name="MobileWebQrImage" Grid.Column="0"
+                     Width="132" Height="132" Stretch="Uniform"
+                     VerticalAlignment="Top"/>
+              <TextBlock Grid.Column="1" Opacity="0.75" FontSize="12"
+                         VerticalAlignment="Top" TextWrapping="Wrap">
+                QR をスマホのカメラで<LineBreak/>
+                読み取り、ブラウザで<LineBreak/>
+                開いてください。<LineBreak/>
+                ホーム画面に追加すると<LineBreak/>
+                アプリのように使えます。
+              </TextBlock>
+            </Grid>
+            <Button Grid.Row="2" Content="この PC のブラウザで開く" MinHeight="36"
+                    HorizontalAlignment="Stretch" VerticalAlignment="Bottom"
+                    Click="OpenMobileWebUrl_Click"/>
+          </Grid>
+        </Border>
+
+        <Border Grid.Row="1" Grid.Column="1" Classes="settingsSection"
+                HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+          <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto">
+            <TextBlock Grid.Row="0" FontSize="16" FontWeight="SemiBold" Text="アプリ"/>
+            <TextBlock Grid.Row="1" Margin="0,8,0,0" Opacity="0.85" Text="外観"/>
+            <ComboBox Grid.Row="2" x:Name="ThemeCombo" MinHeight="36" Margin="0,4,0,0"
+                      HorizontalAlignment="Stretch"
+                      SelectionChanged="ThemeCombo_SelectionChanged">
+              <ComboBoxItem Content="システムに合わせる" Tag="System"/>
+              <ComboBoxItem Content="ライト" Tag="Light"/>
+              <ComboBoxItem Content="ダーク" Tag="Dark"/>
+            </ComboBox>
+            <TextBlock Grid.Row="3" x:Name="VersionText" Margin="0,8,0,0"
+                       Opacity="0.8" TextWrapping="Wrap"/>
+            <StackPanel Grid.Row="5" Spacing="8" VerticalAlignment="Bottom">
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button Grid.Column="0" Content="更新履歴…" MinHeight="36" HorizontalAlignment="Stretch"
+                        Click="ReleaseNotesHistory_Click"/>
+                <Button Grid.Column="1" x:Name="CheckUpdateButton" Content="更新を確認"
+                        MinHeight="36" HorizontalAlignment="Stretch" Click="CheckUpdate_Click"/>
+              </Grid>
+              <TextBlock x:Name="UpdateStatusText" Opacity="0.75" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Grid>
+        </Border>
       </Grid>
-      <TextBlock Opacity="0.85" Text="外観"/>
-      <ComboBox x:Name="ThemeCombo" HorizontalAlignment="Stretch" MinHeight="36"
-                SelectionChanged="ThemeCombo_SelectionChanged">
-        <ComboBoxItem Content="システムに合わせる" Tag="System"/>
-        <ComboBoxItem Content="ライト" Tag="Light"/>
-        <ComboBoxItem Content="ダーク" Tag="Dark"/>
-      </ComboBox>
-      <CheckBox x:Name="AutoFillFareToggle" Content="運賃の自動入力"/>
-      <TextBlock Opacity="0.75" Text="オンにすると、出発・到着の入力時に過去に覚えた運賃を金額欄へ入れます。一度入力した区間の金額は自動で記憶され、手動で直した場合も上書きして記憶します。" TextWrapping="Wrap"/>
-      <Button Content="運賃の履歴…" HorizontalAlignment="Left" MinHeight="36" Click="FareHistory_Click"/>
-      <CheckBox x:Name="ShowSuicaPreviewPngAndPrintToggle" Content="明細プレビューで PNG 保存と印刷を表示"/>
-      <TextBlock Opacity="0.75" Text="オフ（初期設定）のときは PDF 保存のみ表示します。位置の細かい調整が必要なときだけオンにしてください。" TextWrapping="Wrap"/>
-      <Button Content="保存" Click="Save_Click" Classes="accent"/>
-      <Border Padding="12" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource ThemeBorderLowBrush}">
-        <StackPanel Spacing="8">
-          <TextBlock FontWeight="SemiBold" Text="データ（JSON）"/>
-          <TextBlock Opacity="0.75" Text="モバイル Web と同じ JSON で、明細・パターン・運賃履歴をファイルでやり取りします（Suica 設定などは含みません）。" TextWrapping="Wrap"/>
-          <Button Content="JSON をダウンロード…" MinHeight="36" Classes="accent" Click="ManualShareExport_Click"/>
-          <Button Content="JSON を読み込む…" MinHeight="36" Click="ManualShareImport_Click"/>
+
+      <TextBlock Opacity="0.65" FontSize="11" TextWrapping="Wrap">
+        カード名・日付・外観・各種トグルは<LineBreak/>
+        変更すると自動で保存されます。
+      </TextBlock>
+
+      <Border Height="1" Margin="0,8" Background="#FFE0E0E0"/>
+
+      <TextBlock Classes="settingsGroupTitle" Text="データの同期"/>
+      <TextBlock Classes="settingsGroupHint"
+                 Text="明細・パターン・運賃履歴のみ。Suica カード名・日付・テーマなどは含みません。"/>
+
+      <Border Classes="settingsSyncGroup">
+        <StackPanel Spacing="12">
+          <Border Classes="settingsSection" Background="#FFFFFFFF">
+            <StackPanel Spacing="8">
+              <TextBlock FontSize="16" FontWeight="SemiBold" Text="手動（JSON ファイル）"/>
+              <TextBlock Opacity="0.75"
+                         Text="ファイルで PC とスマホをやり取りします。"
+                         TextWrapping="Wrap"/>
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button Grid.Column="0" Content="ダウンロード…"
+                        Classes="settingsActionButton accent"
+                        Click="ManualShareExport_Click"/>
+                <Button Grid.Column="1" Content="読み込む…"
+                        Classes="settingsActionButton"
+                        Click="ManualShareImport_Click"/>
+              </Grid>
+              <TextBlock x:Name="JsonImportBackupStatusText" Opacity="0.75" FontSize="12"
+                         TextWrapping="Wrap"/>
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button Grid.Column="0" x:Name="RestoreJsonImportBackupButton"
+                        Content="取り込み前のデータに戻す"
+                        Classes="settingsActionButton"
+                        Click="RestoreJsonImportBackup_Click"/>
+              </Grid>
+              <TextBlock Opacity="0.65" FontSize="11"
+                         Text="読み込み直前のデータに戻します（直近1回分）。"
+                         TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="settingsSection" Background="#FFFFFFFF">
+            <StackPanel Spacing="8">
+              <TextBlock FontSize="16" FontWeight="SemiBold" Text="Google Drive"/>
+              <TextBlock Opacity="0.75"
+                         Text="Drive 上の keirohi-sync.json を同期します。ボタンを押すと更新日時を確認し、送るか受け取るか選べます。"
+                         TextWrapping="Wrap"/>
+              <TextBlock Opacity="0.85" Text="同期フォルダ名"/>
+              <TextBox x:Name="DriveFolderNameBox" Watermark="通勤経路費"/>
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                <Button x:Name="DriveImportOAuthJsonButton" Grid.Column="0"
+                        Content="OAuth JSON を取り込む…" Classes="settingsActionButton"
+                        MinWidth="200" HorizontalAlignment="Left"
+                        Click="DriveImportOAuthJson_Click"/>
+                <TextBlock Grid.Column="1" x:Name="DriveOAuthStatusText" VerticalAlignment="Center"
+                           Opacity="0.75" FontSize="12" TextWrapping="Wrap"/>
+              </Grid>
+              <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                <Button Grid.Column="0" Content="Google でログイン"
+                        Classes="settingsActionButton"
+                        Click="DriveSignIn_Click"/>
+                <Button Grid.Column="1" Content="ログアウト"
+                        Classes="settingsActionButton"
+                        Click="DriveSignOut_Click"/>
+                <Button Grid.Column="2" Content="今すぐ同期"
+                        Classes="settingsActionButton accent"
+                        Click="DriveSyncNow_Click"/>
+              </Grid>
+              <TextBlock x:Name="DriveSyncStatusText" Opacity="0.75" FontSize="12" TextWrapping="Wrap"/>
+              <TextBlock Opacity="0.65" FontSize="11"
+                         Text="初回は Google Cloud で Drive API と OAuth を設定し、デスクトップ用 JSON を取り込んでください（docs/google-drive-setup.md）。"
+                         TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
         </StackPanel>
       </Border>
-      <Border Padding="12" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource ThemeBorderLowBrush}">
-        <StackPanel Spacing="8">
-          <TextBlock FontWeight="SemiBold" Text="オンライン更新"/>
-          <TextBlock x:Name="VersionText" Opacity="0.8" TextWrapping="Wrap"/>
-          <Button Content="更新履歴…" HorizontalAlignment="Left" MinHeight="36" Click="ReleaseNotesHistory_Click"/>
-          <Button x:Name="CheckUpdateButton" Content="更新を確認" Click="CheckUpdate_Click"/>
-          <TextBlock x:Name="UpdateStatusText" Opacity="0.75" TextWrapping="Wrap"/>
-        </StackPanel>
-      </Border>
-    </StackPanel>
-  </ScrollViewer>
+
+      <TextBlock Opacity="0.65" FontSize="11"
+                 Text="Drive の同期フォルダ名は変更すると自動で保存されます。"
+                 TextWrapping="Wrap"/>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
 </UserControl>

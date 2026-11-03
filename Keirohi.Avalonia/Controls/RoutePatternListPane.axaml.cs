@@ -33,7 +33,6 @@ public partial class RoutePatternListPane : UserControl
         BuildColorMenu();
         draft.StructureChanged += (_, _) => RebuildRows();
         draft.Changed += (_, _) => RefreshRowLabels();
-        draft.SelectionChanged += (_, _) => SyncListSelection();
         draft.EditorWorkingChanged += (_, _) => RefreshRowLabels();
         draft.EditorWorkingLegsChanged += (_, _) => RefreshRowLabels();
         Loaded += (_, _) =>
@@ -56,7 +55,7 @@ public partial class RoutePatternListPane : UserControl
             };
             item.Click += (_, _) =>
             {
-                if (PatternList.SelectedItem is RoutePatternListRow row)
+                foreach (var row in GetSelectedPatternRows())
                 {
                     draft.SetPatternListColor(row.Pattern, captured.Hex);
                     row.Refresh();
@@ -100,7 +99,7 @@ public partial class RoutePatternListPane : UserControl
         }
 
         PatternCountText.Text = draft.GetCountLabel();
-        SyncListSelection();
+        SyncListSelectionToDraftPrimary();
     }
 
     private void RefreshRowLabels()
@@ -120,25 +119,36 @@ public partial class RoutePatternListPane : UserControl
 
     private void RefreshFareIndex() => fareIndex = AppHost.State.GetFareIndex();
 
-    private void SyncListSelection()
+    /// <summary>一覧を再構築したあと、編集対象（draft.Selected）1 件だけに合わせる。</summary>
+    private void SyncListSelectionToDraftPrimary()
     {
         var selected = draft.Selected;
         suppressSelectionSync = true;
-        PatternList.SelectedItem = selected is null
-            ? null
-            : rows.FirstOrDefault(r => ReferenceEquals(r.Pattern, selected));
+        if (PatternList.SelectedItems is { } selectedItems)
+        {
+            selectedItems.Clear();
+            var row = selected is null ? null : rows.FirstOrDefault(r => ReferenceEquals(r.Pattern, selected));
+            if (row is not null)
+            {
+                selectedItems.Add(row);
+            }
+        }
+
         suppressSelectionSync = false;
         UpdateRowSelectionStates();
     }
 
     private void UpdateRowSelectionStates()
     {
-        var selected = draft.Selected;
+        var selectedPatterns = GetSelectedPatternRows().Select(r => r.Pattern).ToHashSet();
         foreach (var row in rows)
         {
-            row.IsSelected = ReferenceEquals(row.Pattern, selected);
+            row.IsSelected = selectedPatterns.Contains(row.Pattern);
         }
     }
+
+    private IReadOnlyList<RoutePatternListRow> GetSelectedPatternRows() =>
+        PatternList.SelectedItems?.OfType<RoutePatternListRow>().ToList() ?? [];
 
     private void PatternList_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
@@ -147,12 +157,33 @@ public partial class RoutePatternListPane : UserControl
             return;
         }
 
-        if (PatternList.SelectedItem is RoutePatternListRow row)
+        var selectedRows = GetSelectedPatternRows();
+        UpdateRowSelectionStates();
+
+        if (selectedRows.Count == 0)
         {
-            draft.Select(row.Pattern);
+            return;
         }
 
-        UpdateRowSelectionStates();
+        RoutePatternListRow primary;
+        if (e.AddedItems.OfType<RoutePatternListRow>().LastOrDefault() is { } added)
+        {
+            primary = added;
+        }
+        else if (draft.Selected is not null
+                 && selectedRows.Any(r => ReferenceEquals(r.Pattern, draft.Selected)))
+        {
+            primary = selectedRows.First(r => ReferenceEquals(r.Pattern, draft.Selected));
+        }
+        else
+        {
+            primary = selectedRows[^1];
+        }
+
+        if (!ReferenceEquals(draft.Selected, primary.Pattern))
+        {
+            draft.Select(primary.Pattern);
+        }
     }
 
     private void PatternList_DoubleTapped(object? sender, TappedEventArgs e)
@@ -168,19 +199,23 @@ public partial class RoutePatternListPane : UserControl
 
     private async void DeletePattern_Click(object? sender, RoutedEventArgs e)
     {
-        if (draft.Selected is null)
+        var selectedRows = GetSelectedPatternRows();
+        if (selectedRows.Count == 0)
         {
             return;
         }
 
+        var message = selectedRows.Count == 1
+            ? "選択中のパターンを削除しますか？"
+            : $"選択中の {selectedRows.Count} 件のパターンを削除しますか？";
         var confirm = await DialogService.ShowConfirmAsync(
             "パターン削除",
-            "選択中のパターンを削除しますか？",
+            message,
             "削除",
             "キャンセル");
         if (confirm)
         {
-            draft.DeleteSelected();
+            draft.DeletePatterns(selectedRows.Select(r => r.Pattern).ToList());
         }
     }
 

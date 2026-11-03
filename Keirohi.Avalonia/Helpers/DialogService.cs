@@ -38,12 +38,14 @@ public static class DialogService
         string primaryText,
         string secondaryText,
         string closeText,
-        Window? owner = null) =>
+        Window? owner = null,
+        double width = 420) =>
         ShowAsync(
             title,
             new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap },
             [(primaryText, "primary"), (secondaryText, "secondary"), (closeText, "close")],
-            owner);
+            owner,
+            width);
 
     public static async Task<string?> ShowPromptAsync(
         string title,
@@ -67,7 +69,8 @@ public static class DialogService
         string title,
         Control content,
         IReadOnlyList<(string Label, string Id)> buttons,
-        Window? owner = null)
+        Window? owner = null,
+        double width = 420)
     {
         owner ??= Owner;
         if (owner is null)
@@ -79,7 +82,7 @@ public static class DialogService
         var dialog = new Window
         {
             Title = title,
-            Width = 420,
+            Width = width,
             SizeToContent = SizeToContent.Height,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             CanResize = false,

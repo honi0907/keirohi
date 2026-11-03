@@ -6,6 +6,8 @@ $zipPath = Join-Path $dist "keirohi-mobile-web.zip"
 
 $include = @(
     "index.html",
+    "drive-sync.js",
+    "google-config.js",
     "version.json",
     "manifest.webmanifest",
     "sw.js",

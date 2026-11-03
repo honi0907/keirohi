@@ -14,8 +14,9 @@
     </StackPanel>
     <StackPanel Spacing="4">
       <TextBlock FontSize="12" Text="目的地"/>
-      <TextBlock FontSize="10" Opacity="0.75" Text="精算用。空欄ならパターン名" TextWrapping="Wrap"/>
-      <TextBox x:Name="ApplyDestinationBox" Watermark="例: 自宅→センター"/>
+      <TextBlock FontSize="10" Opacity="0.75" Text="パターン名を自動で使います（編集不可）" TextWrapping="Wrap"/>
+      <TextBox x:Name="ApplyDestinationBox" IsReadOnly="True" IsEnabled="False"
+               Watermark="パターン名"/>
     </StackPanel>
   </StackPanel>
 </UserControl>

@@ -1,4 +1,4 @@
-const CACHE_NAME = "keirohi-mobile-web-v14";
+const CACHE_NAME = "keirohi-mobile-web-v18";
 
 const PRECACHE_URLS = [
   "./manifest.webmanifest",
@@ -43,7 +43,6 @@ function isAppShellRequest(request) {
     path.endsWith("index.html") ||
     path.endsWith("version.json") ||
     path.endsWith("sw.js") ||
-    path.endsWith("box-sync.js") ||
     path.endsWith("drive-sync.js") ||
     path.endsWith("google-config.js")
   );

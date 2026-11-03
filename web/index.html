@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="ja">
 <head>
   <meta charset="utf-8" />
@@ -428,6 +428,31 @@
       border-radius: 12px 12px 0 0;
       box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.15);
     }
+
+    .sync-sheet-group {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+    }
+
+    .sync-sheet-heading {
+      margin: 0 0 8px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .sync-sheet-heading--app {
+      margin-top: 0;
+      opacity: 0.9;
+    }
+
+    .sync-sheet-divider {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 18px 0 12px;
+    }
   </style>
 </head>
 <body>
@@ -438,9 +463,9 @@
           <h1>通勤経路費</h1>
           <p id="headerSubtitle">オフライン利用 · データはこの端末のブラウザ内</p>
         </div>
-        <button type="button" class="sync-header-btn" id="btnOpenDataShare" aria-label="JSON データ">
+        <button type="button" class="sync-header-btn" id="btnOpenDataShare" aria-label="データの同期">
           <span class="sync-icon" aria-hidden="true">⇅</span>
-          <span>JSON</span>
+          <span>同期</span>
         </button>
       </div>
     </header>
@@ -576,42 +601,45 @@
     <div id="dataShareOverlay" class="sheet-overlay" hidden aria-hidden="true">
       <div class="sheet-panel" role="dialog" aria-labelledby="dataShareTitle">
         <div class="dialog-body">
-          <h3 id="dataShareTitle">JSON データ</h3>
-          <p class="hint" style="margin-top:0">PC 版と同じ JSON ファイルで、明細・パターン・運賃履歴をやり取りします。</p>
-          <p class="hint" id="appVersionLine" style="margin-top:0"></p>
-          <button type="button" class="primary" id="btnDownloadJson" style="width:100%">JSON をダウンロード</button>
-          <button type="button" id="btnImportJson" style="width:100%;margin-top:8px">JSON を読み込む</button>
-          <input type="file" id="importFileInput" accept=".json,application/json,.txt,text/plain" hidden />
-          <hr style="border:none;border-top:1px solid var(--border);margin:16px 0" />
-          <h4 style="margin:0 0 8px;font-size:14px">Google Drive 同期</h4>
-          <p class="hint" style="margin-top:0">PC 版と同じ keirohi-sync.json を Drive 上で共有します（google-config.js に Web 用 Client ID）。</p>
-          <label class="hint" for="driveFolderNameInput" style="display:block;margin-bottom:4px">同期フォルダ名</label>
-          <input type="text" id="driveFolderNameInput" value="通勤経路費" style="width:100%;box-sizing:border-box;margin-bottom:8px" />
-          <button type="button" id="btnDriveSignIn" style="width:100%">Google でログイン</button>
-          <button type="button" id="btnDriveSignOut" style="width:100%;margin-top:8px">Google ログアウト</button>
-          <button type="button" class="primary" id="btnDriveSyncNow" style="width:100%;margin-top:8px">Drive 今すぐ同期</button>
-          <p class="hint" id="driveSyncStatusText" style="margin-top:8px"></p>
-          <hr style="border:none;border-top:1px solid var(--border);margin:16px 0" />
-          <h4 style="margin:0 0 8px;font-size:14px">Box 同期</h4>
-          <p class="hint" style="margin-top:0">PC 版と同じ keirohi-sync.json を Box 上で共有します。</p>
-          <label class="hint" for="boxClientIdInput" style="display:block;margin-bottom:4px">Box Client ID</label>
-          <input type="text" id="boxClientIdInput" autocomplete="off" style="width:100%;box-sizing:border-box;margin-bottom:8px" placeholder="Developer Console の Client ID" />
-          <button type="button" id="btnBoxSignIn" style="width:100%">Box でログイン</button>
-          <button type="button" id="btnBoxSignOut" style="width:100%;margin-top:8px">Box ログアウト</button>
-          <button type="button" class="primary" id="btnBoxSyncNow" style="width:100%;margin-top:8px">Box 今すぐ同期</button>
-          <p class="hint" id="boxSyncStatusText" style="margin-top:8px"></p>
-          <p class="hint" style="font-size:11px;margin-top:0">OAuth 権限は Box 内のファイル読み書きに広く及びますが、このアプリは Keirohi/keirohi-sync.json のみ操作します。</p>
-          <button type="button" id="btnCheckUpdate" style="width:100%;margin-top:12px">更新を確認</button>
-          <p class="hint" id="easyUpdateHint" style="margin-top:8px"></p>
-          <hr style="border:none;border-top:1px solid var(--border);margin:16px 0" />
-          <h4 style="margin:0 0 8px;font-size:14px">取り込み前のバックアップ</h4>
-          <p class="hint" style="margin-top:0">読み込みの直前に、この端末内のデータを自動退避します。</p>
-          <div class="data-status-line">
-            <strong>取り込み前バックアップ</strong>
-            <span id="localBackupStatusText">なし</span>
+          <h3 id="dataShareTitle">データの同期</h3>
+          <p class="hint" style="margin-top:0">明細・パターン・運賃履歴のみ。Suica 設定などは含みません。</p>
+
+          <div class="sync-sheet-group">
+            <h4 class="sync-sheet-heading">手動（JSON ファイル）</h4>
+            <p class="hint" style="margin-top:0">PC 版と同じ JSON でやり取りします。</p>
+            <button type="button" class="primary" id="btnDownloadJson" style="width:100%">JSON をダウンロード</button>
+            <button type="button" id="btnImportJson" style="width:100%;margin-top:8px">JSON を読み込む</button>
+            <input type="file" id="importFileInput" accept=".json,application/json,.txt,text/plain" hidden />
           </div>
-          <button type="button" id="btnRestoreLocal" style="width:100%;margin-top:8px" disabled>取り込み前のデータに戻す</button>
-          <button type="button" id="btnCloseDataShare" style="width:100%;margin-top:12px">閉じる</button>
+
+          <div class="sync-sheet-group">
+            <h4 class="sync-sheet-heading">Google Drive</h4>
+            <p class="hint" style="margin-top:0">同期ボタンで Drive の更新日時を確認し、送るか受け取るか選びます。</p>
+            <label class="hint" for="driveFolderNameInput" style="display:block;margin-bottom:4px">同期フォルダ名</label>
+            <input type="text" id="driveFolderNameInput" value="通勤経路費" style="width:100%;box-sizing:border-box;margin-bottom:8px" />
+            <button type="button" id="btnDriveSignIn" style="width:100%">Google でログイン</button>
+            <button type="button" id="btnDriveSignOut" style="width:100%;margin-top:8px">Google ログアウト</button>
+            <button type="button" class="primary" id="btnDriveSyncNow" style="width:100%;margin-top:8px">今すぐ同期</button>
+            <p class="hint" id="driveSyncStatusText" style="margin-top:8px"></p>
+          </div>
+
+          <div class="sync-sheet-group">
+            <h4 class="sync-sheet-heading">取り込み前のバックアップ</h4>
+            <p class="hint" style="margin-top:0">JSON 読み込みや Drive 取り込みの直前に、この端末内のデータを自動退避します。</p>
+            <div class="data-status-line">
+              <strong>取り込み前バックアップ</strong>
+              <span id="localBackupStatusText">なし</span>
+            </div>
+            <button type="button" id="btnRestoreLocal" style="width:100%;margin-top:8px" disabled>取り込み前のデータに戻す</button>
+          </div>
+
+          <hr class="sync-sheet-divider" />
+          <h4 class="sync-sheet-heading sync-sheet-heading--app">アプリ</h4>
+          <p class="hint" id="appVersionLine" style="margin-top:0"></p>
+          <button type="button" id="btnCheckUpdate" style="width:100%">更新を確認</button>
+          <p class="hint" id="easyUpdateHint" style="margin-top:8px"></p>
+
+          <button type="button" id="btnCloseDataShare" style="width:100%;margin-top:16px">閉じる</button>
         </div>
       </div>
     </div>
@@ -622,6 +650,18 @@
       <h3>履歴から入力</h3>
       <div id="historyList"></div>
       <button type="button" id="btnCloseHistory" style="width:100%;margin-top:8px">閉じる</button>
+    </div>
+  </dialog>
+
+  <dialog id="dialogDriveSync">
+    <div class="dialog-body">
+      <h3>Drive 同期</h3>
+      <p id="driveSyncChoiceBody" class="hint" style="white-space:pre-wrap"></p>
+      <div class="btn-row stretch" style="margin-top:12px">
+        <button type="button" id="btnDriveSyncChoiceCancel">キャンセル</button>
+        <button type="button" id="btnDriveSyncChoiceDownload">Drive から受け取る</button>
+        <button type="button" class="primary" id="btnDriveSyncChoiceUpload">Drive に送る</button>
+      </div>
     </div>
   </dialog>
 
@@ -639,11 +679,10 @@
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="google-config.js"></script>
   <script src="drive-sync.js"></script>
-  <script src="box-sync.js"></script>
   <script>
     const STORAGE_KEY = "keirohi-mobile-prototype-v1";
     const MAX_ENTRIES = 54;
-    const APP_VERSION = "1.1.17";
+    const APP_VERSION = "1.1.9";
     let dataShareHistoryActive = false;
     /** @type {ServiceWorkerRegistration | undefined} */
     let swRegistration;
@@ -1596,15 +1635,8 @@
         document.getElementById("driveFolderNameInput").value = dp.folderName || "通勤経路費";
         const driveConfigured = KeirohiDriveSync.isConfigured();
         document.getElementById("driveSyncStatusText").textContent = driveConfigured
-          ? `Client ID 設定済み · 前回同期: ${KeirohiDriveSync.formatSyncTime(dp.lastSyncedAt)}`
+          ? `${KeirohiDriveSync.formatLoginStatus(dp)} · 前回同期: ${KeirohiDriveSync.formatSyncTime(dp.lastSyncedAt)}`
           : "Web 用 Client ID 未設定（google-config.js）";
-      }
-      if (window.KeirohiBoxSync) {
-        const bp = KeirohiBoxSync.loadPrefs();
-        document.getElementById("boxClientIdInput").value = bp.clientId || "";
-        const loginState = bp.connected ? "ログイン済み" : "未ログイン";
-        document.getElementById("boxSyncStatusText").textContent =
-          `${loginState} · 前回同期: ${KeirohiBoxSync.formatSyncTime(bp.lastSyncedAt)}`;
       }
       const hint = document.getElementById("easyUpdateHint");
       if (location.protocol === "file:") {
@@ -1627,7 +1659,7 @@
         return;
       }
       el.textContent = navigator.onLine
-        ? "モバイル Web · JSON で PC とデータ共有（PWA 対応）"
+        ? "モバイル Web · Drive / JSON で PC と同期（PWA 対応）"
         : "オフライン · 編集は可能";
     }
 
@@ -1732,23 +1764,47 @@
         toast("Google からログアウトしました");
       });
 
+      function chooseDriveDirection(preview) {
+        return new Promise((resolve) => {
+          const dlg = document.getElementById("dialogDriveSync");
+          const driveTime = preview.remoteExists
+            ? KeirohiDriveSync.formatSyncTime(preview.modifiedTime)
+            : "同期ファイルなし";
+          document.getElementById("driveSyncChoiceBody").textContent =
+            `Drive の更新日時: ${driveTime}\n\n${preview.hint || ""}\n\n` +
+            "「Drive に送る」はこの端末の内容で Drive を上書きします。\n" +
+            "「Drive から受け取る」は Drive の内容でこの端末を上書きします。";
+          const uploadBtn = document.getElementById("btnDriveSyncChoiceUpload");
+          const downloadBtn = document.getElementById("btnDriveSyncChoiceDownload");
+          const cancelBtn = document.getElementById("btnDriveSyncChoiceCancel");
+          const onUpload = () => finish("local");
+          const onDownload = () => finish("remote");
+          const onCancel = () => finish(null);
+          function finish(value) {
+            dlg.close();
+            uploadBtn.removeEventListener("click", onUpload);
+            downloadBtn.removeEventListener("click", onDownload);
+            cancelBtn.removeEventListener("click", onCancel);
+            resolve(value);
+          }
+          uploadBtn.addEventListener("click", onUpload);
+          downloadBtn.addEventListener("click", onDownload);
+          cancelBtn.addEventListener("click", onCancel);
+          dlg.showModal();
+        });
+      }
+
       async function runDriveSync(conflictChoice) {
         try {
           const folder = document.getElementById("driveFolderNameInput").value.trim() || "通勤経路費";
           const result = await KeirohiDriveSync.syncManualShare(folder, driveHooks, conflictChoice);
-          if (result.needsConflict) {
-            if (
-              confirm(
-                "PC と Drive の両方でデータが変更されています。\n\n「OK」= Drive の内容を取り込む\n「キャンセル」= 次の選択へ"
-              )
-            ) {
-              return runDriveSync("remote");
+          if (result.needsChoice) {
+            const choice = await chooseDriveDirection(result);
+            if (!choice) {
+              toast("同期をキャンセルしました", "info");
+              return;
             }
-            if (confirm("この端末の内容を Drive に上げますか？\n\nOK = 上げる / キャンセル = 中止")) {
-              return runDriveSync("local");
-            }
-            toast("同期をキャンセルしました", "info");
-            return;
+            return runDriveSync(choice);
           }
           renderDataShareUi();
           toast(result.message || "同期しました", result.ok ? "success" : "error");
@@ -1763,81 +1819,6 @@
       document.getElementById("btnDriveSyncNow").addEventListener("click", () => {
         runDriveSync();
       });
-    }
-
-    if (window.KeirohiBoxSync) {
-      KeirohiBoxSync.configure({
-        getShareJson: () => JSON.stringify(buildExportBundle(), null, 2),
-        applyShareJson: (json) => {
-          applyImportBundle(JSON.parse(json));
-          renderPatterns();
-          renderEntries();
-          refreshInputLimit();
-          updateFareHint();
-        },
-        createPreSyncBackup,
-      });
-
-      document.getElementById("boxClientIdInput").addEventListener("change", (e) => {
-        KeirohiBoxSync.saveClientId(e.target.value);
-      });
-
-      document.getElementById("btnBoxSignIn").addEventListener("click", async () => {
-        try {
-          KeirohiBoxSync.saveClientId(document.getElementById("boxClientIdInput").value);
-          await KeirohiBoxSync.signIn(document.getElementById("boxClientIdInput").value);
-        } catch (err) {
-          toast(err.message || "ログインに失敗しました", "error");
-        }
-      });
-
-      document.getElementById("btnBoxSignOut").addEventListener("click", () => {
-        KeirohiBoxSync.signOut();
-        renderDataShareUi();
-        toast("Box からログアウトしました");
-      });
-
-      async function runBoxSync(conflictChoice) {
-        try {
-          const result = await KeirohiBoxSync.syncNow(conflictChoice);
-          if (result.needsConflict) {
-            if (
-              confirm(
-                "PC と Box の両方でデータが変更されています。\n\n「OK」= Box の内容を取り込む\n「キャンセル」= 次の選択へ"
-              )
-            ) {
-              return runBoxSync("remote");
-            }
-            if (confirm("この端末の内容を Box に上げますか？\n\nOK = 上げる / キャンセル = 中止")) {
-              return runBoxSync("local");
-            }
-            toast("同期をキャンセルしました", "info");
-            return;
-          }
-          renderDataShareUi();
-          toast(result.message || (result.ok ? "同期しました" : "同期に失敗しました"), result.ok ? "success" : "error");
-          if (result.reloaded) {
-            closeDataSharePanel();
-          }
-        } catch (err) {
-          toast(err.message || "Box 同期に失敗しました", "error");
-        }
-      }
-
-      document.getElementById("btnBoxSyncNow").addEventListener("click", () => {
-        runBoxSync();
-      });
-
-      KeirohiBoxSync.tryCompleteOAuthReturn()
-        .then((msg) => {
-          if (msg) {
-            renderDataShareUi();
-            toast(msg);
-          }
-        })
-        .catch((err) => {
-          toast(err.message || "Box ログインの完了に失敗しました", "error");
-        });
     }
 
     document.getElementById("btnRestoreLocal").addEventListener("click", () => {

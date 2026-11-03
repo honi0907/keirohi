@@ -34,6 +34,7 @@ public partial class MainWindow : Window
 
         initialized = true;
         AppHost.MainWindowInstance = this;
+        AppHost.State.EnsureStatementDateIsToday();
         AppHost.State.DataPersisted += (_, _) => UpdateLastSavedLabel();
         UpdateLastSavedLabel();
         NavList.SelectedIndex = 0;
@@ -120,6 +121,7 @@ public partial class MainWindow : Window
 
     private void UpdatePatternPane(string? tag)
     {
+        RegistrationActionRow.IsVisible = tag != "settings";
         var show = tag == "patterns";
         PatternPaneSeparator.IsVisible = show;
         PatternListPane.IsVisible = show;

@@ -23,6 +23,7 @@ public sealed class AppStateService
 
     private EntrySetStore entrySetStore = new();
     private List<FareMemoryRow> fareMemoryRows = [];
+    private string? lastAddedEntryIdForUiFocus;
 
     public AppStateService()
     {
@@ -47,6 +48,14 @@ public sealed class AppStateService
 
     public EntrySet? ActiveEntrySet =>
         entrySetStore.Sets.FirstOrDefault(s => s.Id == entrySetStore.ActiveSetId);
+
+    /// <summary>直前の AddEntry / AddEntries で追加した行（一覧スクロール用）。UI が1回だけ取り出す。</summary>
+    public string? ConsumeLastAddedEntryIdForUiFocus()
+    {
+        var id = lastAddedEntryIdForUiFocus;
+        lastAddedEntryIdForUiFocus = null;
+        return id;
+    }
 
     public AppSettings Settings { get; private set; } = new();
 
@@ -282,6 +291,7 @@ public sealed class AppStateService
         }
 
         Entries.Add(entry);
+        lastAddedEntryIdForUiFocus = entry.Id;
         RememberFare(entry.Departure, entry.Arrival, entry.Amount);
         SaveEntrySets();
         Changed?.Invoke(this, EventArgs.Empty);
@@ -303,6 +313,7 @@ public sealed class AppStateService
         }
 
         Entries.AddRange(batch);
+        lastAddedEntryIdForUiFocus = batch[^1].Id;
         foreach (var entry in batch)
         {
             RememberFare(entry.Departure, entry.Arrival, entry.Amount);
@@ -540,6 +551,19 @@ public sealed class AppStateService
     public void UpdateSettings(AppSettings settings)
     {
         Settings = settings;
+        Save();
+    }
+
+    /// <summary>Suica 明細下段の日付を今日に揃える（起動時・設定表示時）。</summary>
+    public void EnsureStatementDateIsToday()
+    {
+        var today = DateTime.Today.ToString("yyyy-MM-dd");
+        if (string.Equals(Settings.StatementDate, today, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        Settings.StatementDate = today;
         Save();
     }
 

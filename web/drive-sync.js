@@ -212,6 +212,19 @@
     return sha256HexFromData(bundle.data);
   }
 
+  function describeSyncHint(action) {
+    if (action === "upload") {
+      return "目安: 前回同期以降、この端末だけ内容が変わっています。";
+    }
+    if (action === "download") {
+      return "目安: 前回同期以降、Drive だけ内容が変わっています。";
+    }
+    if (action === "conflict") {
+      return "目安: この端末と Drive の両方が前回同期から変わっています。";
+    }
+    return "目安: 前回同期した内容と同じです。";
+  }
+
   function resolveSyncAction(localHash, prefs, remoteMd5) {
     const lastLocal = prefs.lastSyncedLocalContentHash || null;
     const lastRemote = prefs.lastSyncedRemoteMd5 || null;
@@ -234,6 +247,45 @@
     return "noop";
   }
 
+  async function fetchAccountEmail(token) {
+    try {
+      const res = await fetch("https://www.googleapis.com/drive/v3/about?fields=user", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        return null;
+      }
+      const data = await res.json();
+      return data.user?.emailAddress || null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function persistAccountEmailFromToken(token) {
+    const email = await fetchAccountEmail(token);
+    if (!email) {
+      return;
+    }
+    const prefs = loadDrivePrefs();
+    prefs.accountEmail = email;
+    saveDrivePrefs(prefs);
+  }
+
+  function isLoggedIn() {
+    return Boolean(loadToken());
+  }
+
+  function formatLoginStatus(prefs) {
+    if (!isLoggedIn()) {
+      return "未ログイン";
+    }
+    if (prefs.accountEmail) {
+      return `ログイン: ${prefs.accountEmail}`;
+    }
+    return "ログイン済み";
+  }
+
   function formatDriveSyncTime(iso) {
     if (!iso) {
       return "未同期";
@@ -252,9 +304,19 @@
     loadPrefs: loadDrivePrefs,
     savePrefs: saveDrivePrefs,
     formatSyncTime: formatDriveSyncTime,
-    signIn: () => requestAccessToken().then(() => true),
+    describeSyncHint,
+    isLoggedIn,
+    formatLoginStatus,
+    signIn: async () => {
+      const token = await requestAccessToken();
+      await persistAccountEmailFromToken(token);
+      return true;
+    },
     signOut: () => {
       clearToken();
+      const prefs = loadDrivePrefs();
+      delete prefs.accountEmail;
+      saveDrivePrefs(prefs);
       return Promise.resolve();
     },
     /**
@@ -308,7 +370,8 @@
       }
       const prefs = loadDrivePrefs();
       prefs.folderName = folderName || prefs.folderName || "通勤経路費";
-      hooks.createPreSyncBackup();
+      const token = await getAccessToken();
+      await persistAccountEmailFromToken(token);
 
       let folder = await findFolderByName(prefs.folderName);
       if (!folder) {
@@ -318,6 +381,21 @@
       const localJson = hooks.getShareJson();
       const localHash = await hashShareJson(localJson);
       let action = resolveSyncAction(localHash, prefs, remote?.md5Checksum || null);
+
+      if (conflictChoice === "local" || conflictChoice === "remote") {
+        action = conflictChoice === "local" ? "upload" : "download";
+      } else if (!conflictChoice) {
+        return {
+          ok: false,
+          needsChoice: true,
+          remoteExists: Boolean(remote),
+          modifiedTime: remote?.modifiedTime || null,
+          hint: describeSyncHint(action),
+          message: "送るか受け取るか選んでください。",
+        };
+      }
+
+      hooks.createPreSyncBackup();
 
       if (action === "conflict" && !conflictChoice) {
         return { ok: false, needsConflict: true, message: "PC と Drive の両方でデータが変更されています。" };

@@ -12,9 +12,10 @@
       </StackPanel>
     </Grid>
     <TextBlock x:Name="PatternCountText" Grid.Row="1" Margin="0,0,0,2" FontSize="12" Opacity="0.85" Text="0 件"/>
-    <ListBox x:Name="PatternList" Grid.Row="2" Padding="0" SelectionChanged="PatternList_SelectionChanged"
+    <ListBox x:Name="PatternList" Grid.Row="2" Padding="0" SelectionMode="Multiple"
+             SelectionChanged="PatternList_SelectionChanged"
              DoubleTapped="PatternList_DoubleTapped"
-             ToolTip.Tip="行をドラッグして並べ替え。右クリックで色を設定">
+             ToolTip.Tip="Ctrl／Shift で複数選択。ドラッグで並べ替え。右クリックで色を設定">
       <ListBox.Styles>
         <Style Selector="ListBoxItem">
           <Setter Property="Padding" Value="0"/>
