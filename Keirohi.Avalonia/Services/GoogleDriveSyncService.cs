@@ -1,3 +1,4 @@
+using System.Reflection;
 using Google.Apis.Auth.OAuth2;
 using Google.Apis.Drive.v3;
 using Google.Apis.Services;
@@ -40,6 +41,8 @@ internal static class GoogleDriveSyncService
 {
     private const string ApplicationName = "Keirohi";
 
+    private const string BundledClientResourceName = "Keirohi.Avalonia.Assets.google-oauth-client.json";
+
     private static readonly string[] Scopes = [DriveService.Scope.DriveFile];
 
     public static string ClientSecretsPath =>
@@ -48,7 +51,15 @@ internal static class GoogleDriveSyncService
     public static string TokenStorePath =>
         Path.Combine(DataPersistenceStatusHelper.DataDirectory, "google-oauth-tokens");
 
-    public static bool IsClientConfigured => File.Exists(ClientSecretsPath);
+    public static bool HasUserClient => File.Exists(ClientSecretsPath);
+
+    public static bool HasBundledClient =>
+        Assembly.GetExecutingAssembly().GetManifestResourceNames()
+            .Contains(BundledClientResourceName);
+
+    public static bool IsUsingBundledClient => !HasUserClient && HasBundledClient;
+
+    public static bool IsClientConfigured => HasUserClient || HasBundledClient;
 
     public static async Task<(bool Ok, string Message)> SignInAsync(CancellationToken cancellationToken = default)
     {
@@ -376,9 +387,21 @@ internal static class GoogleDriveSyncService
         }
     }
 
+    private static Stream? OpenClientSecretsStream()
+    {
+        if (HasUserClient)
+        {
+            return new FileStream(ClientSecretsPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        }
+
+        return Assembly.GetExecutingAssembly().GetManifestResourceStream(BundledClientResourceName);
+    }
+
     private static async Task<DriveService> CreateDriveServiceAsync(CancellationToken cancellationToken)
     {
-        await using var stream = new FileStream(ClientSecretsPath, FileMode.Open, FileAccess.Read);
+        await using var stream = OpenClientSecretsStream()
+            ?? throw new InvalidOperationException(
+                $"OAuth クライアント JSON がありません。\n{ClientSecretsPath}\nに配置するか、設定画面から取り込んでください。");
         var secrets = GoogleClientSecrets.FromStream(stream).Secrets;
         var credential = await GoogleWebAuthorizationBroker.AuthorizeAsync(
             secrets,

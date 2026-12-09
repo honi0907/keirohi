@@ -92,10 +92,12 @@ public partial class SettingsView : UserControl
         var prefs = CloudSyncSettingsHelper.LoadDrivePreferences();
         DriveFolderNameBox.Text = string.IsNullOrWhiteSpace(prefs.FolderName) ? "通勤経路費" : prefs.FolderName;
         var oauthOk = CloudSyncSettingsHelper.IsDriveClientConfigured;
-        DriveImportOAuthJsonButton.IsEnabled = !oauthOk;
-        DriveOAuthStatusText.Text = oauthOk
-            ? "OAuth JSON: 設定済み（通常は再取り込み不要）"
-            : $"OAuth JSON: 未設定（{CloudSyncSettingsHelper.ClientSecretsHintPath}）";
+        DriveImportOAuthJsonButton.IsEnabled = true;
+        DriveOAuthStatusText.Text = !oauthOk
+            ? $"OAuth JSON: 未設定（{CloudSyncSettingsHelper.ClientSecretsHintPath}）"
+            : CloudSyncSettingsHelper.IsUsingBundledDriveClient
+                ? "OAuth JSON: 同梱のクライアントを使用"
+                : "OAuth JSON: 設定済み（通常は再取り込み不要）";
         DriveSyncStatusText.Text = FormatDriveSyncStatusLine(prefs);
     }
 

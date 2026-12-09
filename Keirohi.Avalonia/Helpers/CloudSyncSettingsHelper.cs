@@ -8,6 +8,8 @@ internal static class CloudSyncSettingsHelper
 {
     public static bool IsDriveClientConfigured => GoogleDriveSyncService.IsClientConfigured;
 
+    public static bool IsUsingBundledDriveClient => GoogleDriveSyncService.IsUsingBundledClient;
+
     public static string ClientSecretsHintPath => GoogleDriveSyncService.ClientSecretsPath;
 
     public static string FormatSyncTime(DateTimeOffset? at) =>

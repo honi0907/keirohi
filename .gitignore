@@ -17,5 +17,7 @@ Keirohi.Updates/obj/
 *.user
 
 # Google OAuth（デスクトップ client_secret 含む JSON）
+# 同梱用の 1 ファイルだけリポジトリに含める。AppData へ取り込んだコピーは追跡しない。
 **/google-oauth-client.json
+!Keirohi.Avalonia/Assets/google-oauth-client.json
 **/google-oauth-tokens/

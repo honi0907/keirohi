@@ -10,7 +10,7 @@
 ## 全体の流れ
 
 1. Google Cloud で **プロジェクト + Drive API + OAuth** を 1 回だけ用意する  
-2. **PC 版** にデスクトップ用 JSON を取り込み、ログイン → 同期  
+2. デスクトップ用 JSON を `Keirohi.Avalonia/Assets/google-oauth-client.json` に置き、PC 版はそれを同梱してログイン → 同期  
 3. （任意）**スマホ Web** 用 Web クライアント ID を `google-config.js` に書く  
 
 **お金:** 個人の JSON 同期だけなら、Cloud の 90 日トライアル後も **実質 0 円** の使い方です（詳細は会話メモ参照）。
@@ -58,22 +58,29 @@
 3. 種類: **デスクトップアプリ**  
 4. 名前例: `Keirohi Desktop`  
 5. **作成** → **JSON をダウンロード**（`client_secret_….json` のようなファイル）  
+6. そのファイルをリポジトリの次のパスに置く（中身はそのまま）  
+
+```
+Keirohi.Avalonia/Assets/google-oauth-client.json
+```
+
+ビルド時にこのファイルがあるとアプリへ埋め込まれます。各 PC の AppData へコピーする必要はありません。
 
 ---
 
 ## ステップ 5 — PC 版アプリで設定
 
+同梱 JSON があるビルドでは、設定に **「OAuth JSON: 同梱のクライアントを使用」** と出ます。取り込みは不要です。
+
 1. 通勤経路費（Avalonia）を起動 → **設定**  
 2. **Google Drive 同期**  
 3. **同期フォルダ名**: `通勤経路費`（PC とスマホで同じ名前にする）  
-4. **OAuth JSON を取り込む…** → ステップ 4 で落とした JSON を選択  
-   - 成功すると「OAuth JSON: 設定済み」と表示  
-5. **Google でログイン**  
+4. **Google でログイン**  
    - ブラウザが開く → **`keisub97@gmail.com`** を選び **許可**  
-6. **今すぐ同期**  
-7. [Google Drive](https://drive.google.com/) を開き、**通勤経路費** フォルダ内に **`keirohi-sync.json`** があることを確認  
+5. **今すぐ同期**  
+6. [Google Drive](https://drive.google.com/) を開き、**通勤経路費** フォルダ内に **`keirohi-sync.json`** があることを確認  
 
-手動配置する場合のみ:
+別の Cloud プロジェクトを使うときだけ **OAuth JSON を取り込む…** を押します。取り込んだファイルは次の場所に保存され、同梱より優先されます。
 
 ```
 %LocalAppData%\Keirohi\google-oauth-client.json
@@ -124,7 +131,7 @@ GitHub Pages に `web/` を公開している場合、**この変更を push** �
 | 症状 | 対処 |
 |------|------|
 | `access blocked` / テストユーザー | OAuth 同意画面の **テストユーザー** にその Gmail を追加 |
-| `Google でログイン` 直後に JSON 未設定 | ステップ 4〜5 の JSON 取り込み |
+| `Google でログイン` 直後に JSON 未設定 | `Keirohi.Avalonia/Assets/google-oauth-client.json` が無いビルド。ステップ 4 の JSON をそのパスに置くか、設定から取り込む |
 | スマホで Drive が動かない | `google-config.js` の Client ID、生成元 URL、HTTPS を確認 |
 | 403 / API 未有効 | **Drive API** が有効か、正しいプロジェクトか |
 
