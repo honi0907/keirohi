@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "1.2.1",
+      "date": "2026-12-09",
+      "title": "乗換案内をインストール版でも開く",
+      "items": [
+        "Yahoo!乗換案内の WebView2 保存先を %LocalAppData%\\Keirohi\\WebView2 に変更。Program Files へインストールした PC でもデータフォルダを作成できる"
+      ]
+    },
+    {
       "version": "1.2.0",
       "date": "2026-12-09",
       "title": "Google ログイン用クライアントを同梱",

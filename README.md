@@ -43,6 +43,8 @@ Release ビルド（`Build-Release-Avalonia.ps1`）では自動実行されま�
 
 ## GitHub Release
 
+新しい PC や新しい Cursor では、先に [Windows リリース前チェックリスト](./docs/windows-release-checklist.md) を見る。
+
 | プラットフォーム | リポジトリ | スクリプト | 成果物 |
 |------------------|------------|------------|--------|
 | Windows | [honi0907/keirohi-avalonia](https://github.com/honi0907/keirohi-avalonia) | `.\scripts\Build-Release-Avalonia.ps1` | `Keirohi.Avalonia-<version>-x64-Setup.exe` |

@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 namespace Keirohi.Avalonia.Windows;
@@ -65,7 +66,13 @@ internal sealed class TransitSearchForm : Form
             }
 
             webViewInitialized = true;
-            await webView.EnsureCoreWebView2Async();
+            var userData = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "Keirohi",
+                "WebView2");
+            Directory.CreateDirectory(userData);
+            var env = await CoreWebView2Environment.CreateAsync(null, userData);
+            await webView.EnsureCoreWebView2Async(env);
             webView.Source = searchUri;
         };
     }

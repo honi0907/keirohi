@@ -7,6 +7,7 @@
 
 | Version | main push | Win Setup | Mac DMG | メモ |
 |---------|-----------|-----------|---------|------|
+| 1.2.1   | 未         | 未         | 未         | 乗換案内の WebView2 を AppData へ |
 | 1.2.0   | 済         | 済         | 未         | デスクトップ OAuth を同梱 |
 | 1.1.9   | 未         | 済         | 未         | Release pending |
 | 1.1.8   | 済         | 済         | 済         | オンライン更新の進捗表示 |
@@ -17,7 +18,9 @@
 詳細な変更内容は GitHub Release の notes と `git log` を参照。WinUI 凍結メモは [avalonia-mac-changes-for-winui.md](./avalonia-mac-changes-for-winui.md)。
 
 ## Next steps
-- [ ] **Mac:** `git pull` -> DMG build -> `./scripts/upload-avalonia-macos-release.sh` (tag **v1.2.0**)
+- [ ] **Mac:** `git pull` -> DMG build -> `./scripts/upload-avalonia-macos-release.sh` (tag **v1.2.1**)
+- [ ] **Windows:** `.\scripts\Build-Release-Avalonia.ps1` (tag **v1.2.1**)
+- [ ] **main:** commit and `git push origin main`
 - [ ] After the steps above, skim the table (Release scripts update it automatically)
 
 ## ルール（3 行）
@@ -25,6 +28,8 @@
 1. **先行** = `main` に push 済み & csproj `Version` が新しい（Release タグと一致）。
 2. **遅れ側** = `git pull` → 同じ Version でビルド → 同じ tag に Setup または DMG を載せる。
 3. **Version を上げるのは Release を出す側だけ**（もう一方は pull して追従）。
+
+新しい PC で Release する前: [windows-release-checklist.md](./windows-release-checklist.md)
 
 ## Cursor に渡す文言
 
