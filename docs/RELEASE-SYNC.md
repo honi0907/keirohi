@@ -7,7 +7,7 @@
 
 | Version | main push | Win Setup | Mac DMG | メモ |
 |---------|-----------|-----------|---------|------|
-| 1.2.1   | 未         | 未         | 未         | 乗換案内の WebView2 を AppData へ |
+| 1.2.1   | 済         | 済         | 未         | 乗換案内の WebView2 を AppData へ |
 | 1.2.0   | 済         | 済         | 未         | デスクトップ OAuth を同梱 |
 | 1.1.9   | 未         | 済         | 未         | Release pending |
 | 1.1.8   | 済         | 済         | 済         | オンライン更新の進捗表示 |
@@ -19,8 +19,6 @@
 
 ## Next steps
 - [ ] **Mac:** `git pull` -> DMG build -> `./scripts/upload-avalonia-macos-release.sh` (tag **v1.2.1**)
-- [ ] **Windows:** `.\scripts\Build-Release-Avalonia.ps1` (tag **v1.2.1**)
-- [ ] **main:** commit and `git push origin main`
 - [ ] After the steps above, skim the table (Release scripts update it automatically)
 
 ## ルール（3 行）
