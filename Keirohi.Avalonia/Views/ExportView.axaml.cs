@@ -1,57 +1,115 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
-using Keirohi_App.Models;
 using Keirohi_App.Services;
 using Keirohi.Avalonia.Helpers;
+using Keirohi.Avalonia.Models;
 
 namespace Keirohi.Avalonia.Views;
 
 public partial class ExportView : UserControl
 {
+    private readonly ObservableCollection<MobileSuicaPdfImportRowItem> pendingRows = [];
+    private int lastSkippedLines;
+    private bool suppressSelectAllSync;
+
+    public event EventHandler? PendingSelectionChanged;
+
     public ExportView()
     {
         InitializeComponent();
-        AppHost.State.Changed += (_, _) => RefreshSummary();
+        PendingItems.ItemsSource = pendingRows;
+        RefreshPendingUi();
     }
 
-    public void OnNavigatedTo() => RefreshSummary();
+    public void OnNavigatedTo() => RefreshPendingUi();
 
-    private void RefreshSummary()
-    {
-        var export = DateFormatHelper.EntriesForSuicaSheet(AppHost.State.Entries);
-        var setName = AppHost.State.ActiveEntrySet?.Name;
-        var setLabel = string.IsNullOrWhiteSpace(setName) ? "" : $"セット「{setName}」— ";
-        PeriodText.Text = export.Count == 0
-            ? $"{setLabel}出力する区間がありません。「入力」で登録するか、右側で別セットを選んでください。"
-            : $"{setLabel}出力対象 {export.Count} 件 — 期間ラベル: {DateFormatHelper.FormatPeriodLabel(export)}";
-    }
+    public bool HasCheckedPendingRows() => pendingRows.Any(r => r.IsChecked);
 
-    private List<TripEntry> GetExportEntries() =>
-        DateFormatHelper.EntriesForSuicaSheet(AppHost.State.Entries);
-
-    private string GetPeriodLabel() => DateFormatHelper.FormatPeriodLabel(GetExportEntries());
-
-    private async void ExportCsv_Click(object? sender, RoutedEventArgs e) =>
-        await SaveCsvAsync(await PickSavePathAsync($"バス・電車精算_申請データ_{GetPeriodLabel()}.csv", ["csv"]));
-
-    private async void ExportExcel_Click(object? sender, RoutedEventArgs e) =>
-        await SaveExcelAsync(await PickSavePathAsync($"モバイルSuica明細_{GetPeriodLabel()}.xlsx", ["xlsx"]));
-
-    private async void ExportBoth_Click(object? sender, RoutedEventArgs e)
-    {
-        var folder = await PickFolderAsync();
-        if (folder is null)
+    public PendingImportState CapturePendingState() =>
+        new()
         {
-            return;
+            Rows = pendingRows.Select(row => new PendingImportRowState
+            {
+                Entry = CloneEntry(row.Entry),
+                Line = row.Line,
+                IsChecked = row.IsChecked,
+            }).ToList(),
+            SkippedLines = lastSkippedLines,
+            StatusText = StatusText.Text ?? "",
+        };
+
+    public void RestorePendingState(PendingImportState state)
+    {
+        foreach (var row in pendingRows)
+        {
+            row.PropertyChanged -= PendingRow_PropertyChanged;
         }
 
-        var period = GetPeriodLabel();
-        var csvPath = Path.Combine(folder, $"バス・電車精算_申請データ_{period}.csv");
-        var xlsxPath = Path.Combine(folder, $"モバイルSuica明細_{period}.xlsx");
-        await SaveCsvAsync(csvPath);
-        await SaveExcelAsync(xlsxPath);
-        await DialogService.ShowOkAsync("保存しました", folder);
+        pendingRows.Clear();
+        lastSkippedLines = state.SkippedLines;
+        foreach (var saved in state.Rows)
+        {
+            var row = new MobileSuicaPdfImportRowItem(CloneEntry(saved.Entry), saved.Line)
+            {
+                IsChecked = saved.IsChecked,
+            };
+            row.PropertyChanged += PendingRow_PropertyChanged;
+            pendingRows.Add(row);
+        }
+
+        StatusText.Text = state.StatusText;
+        RefreshPendingUi();
+        PendingSelectionChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public async Task<string?> TryRegisterSelectedAsync()
+    {
+        var selected = pendingRows.Where(r => r.IsChecked).Select(r => r.Entry).ToList();
+        if (selected.Count == 0)
+        {
+            await DialogService.ShowOkAsync("PDF 取込", "1件以上チェックしてください。");
+            return null;
+        }
+
+        var owner = TopLevel.GetTopLevel(this) as Window ?? AppHost.MainWindowInstance;
+        if (owner is null)
+        {
+            return null;
+        }
+
+        MobileSuicaPdfImportService.ImportResult? importResult = null;
+        await AppHost.Undo.RunAsync(async () =>
+        {
+            importResult = await MobileSuicaPdfImportService.TryImportAsync(selected, lastSkippedLines, owner);
+            if (!importResult.Success)
+            {
+                return;
+            }
+
+            var importedIds = importResult.ImportedEntryIds.ToHashSet(StringComparer.Ordinal);
+            for (var i = pendingRows.Count - 1; i >= 0; i--)
+            {
+                if (importedIds.Contains(pendingRows[i].Entry.Id))
+                {
+                    pendingRows[i].PropertyChanged -= PendingRow_PropertyChanged;
+                    pendingRows.RemoveAt(i);
+                }
+            }
+
+            RefreshPendingUi();
+            PendingSelectionChanged?.Invoke(this, EventArgs.Empty);
+        });
+
+        if (importResult is not { Success: true })
+        {
+            return null;
+        }
+
+        await DestinationBatchUiHelper.ShowForImportedEntryIdsAsync(owner, importResult.ImportedEntryIds);
+        return $"{importResult.ImportedEntryIds.Count}件を明細に登録しました。";
     }
 
     private async void ImportPdf_Click(object? sender, RoutedEventArgs e)
@@ -81,112 +139,109 @@ public partial class ExportView : UserControl
             return;
         }
 
-        var owner = TopLevel.GetTopLevel(this) as Window ?? AppHost.MainWindowInstance;
-        if (owner is null)
-        {
-            return;
-        }
-
-        var importResult = await MobileSuicaPdfImportService.TryImportAsync(parsed.Entries, parsed.SkippedLines, owner);
-        if (importResult.Success)
-        {
-            StatusText.Text = $"PDF から {parsed.Entries.Count} 件を取り込みました（スキップ {parsed.SkippedLines} 行）。";
-            RefreshSummary();
-            await DestinationBatchUiHelper.ShowForImportedEntryIdsAsync(owner, importResult.ImportedEntryIds);
-        }
+        AppHost.Undo.Run(() => ReplacePendingRows(parsed.Entries, parsed.SkippedLines));
     }
 
-    private async void ImportCsv_Click(object? sender, RoutedEventArgs e)
+    private void ReplacePendingRows(IReadOnlyList<Keirohi_App.Models.TripEntry> entries, int skippedLines)
     {
-        var path = await PickOpenPathAsync(["csv"]);
-        if (path is null)
+        foreach (var row in pendingRows)
         {
-            return;
+            row.PropertyChanged -= PendingRow_PropertyChanged;
         }
 
-        var text = await File.ReadAllTextAsync(path);
-        var imported = RakurakuCsvImporter.Parse(text);
-        if (imported.Count == 0)
+        pendingRows.Clear();
+        lastSkippedLines = skippedLines;
+        for (var i = 0; i < entries.Count; i++)
         {
-            await DialogService.ShowOkAsync("取込", "読み込める行がありませんでした。");
-            return;
+            var row = new MobileSuicaPdfImportRowItem(
+                entries[i],
+                MobileSuicaPdfImportPlanner.FormatPreviewLine(entries[i], i));
+            row.PropertyChanged += PendingRow_PropertyChanged;
+            pendingRows.Add(row);
         }
 
-        var room = AppStateService.MaxSuicaEntries - AppHost.State.Entries.Count;
-        if (room <= 0)
-        {
-            await DialogService.ShowOkAsync("取込", $"すでに{AppStateService.MaxSuicaEntries}件です。");
-            return;
-        }
-
-        var accepted = imported.Take(room).ToList();
-        AppHost.State.ImportEntries(accepted);
-
-        var msg = imported.Count > accepted.Count
-            ? $"{accepted.Count}件を取り込みました。{imported.Count - accepted.Count}件は上限のため省略しました。"
-            : $"{accepted.Count}件を取り込みました。";
-        await DialogService.ShowOkAsync("取込", msg);
+        StatusText.Text = $"PDF から {entries.Count} 件を読み取りました（スキップ {skippedLines} 行）。チェックした行を「明細に登録」で追加します。";
+        RefreshPendingUi();
+        PendingSelectionChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private async Task SaveCsvAsync(string? path)
+    private void PendingRow_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (path is null)
+        if (e.PropertyName == nameof(MobileSuicaPdfImportRowItem.IsChecked))
         {
-            return;
+            SyncSelectAllCheck();
+            PendingSelectionChanged?.Invoke(this, EventArgs.Empty);
         }
-
-        if (GetExportEntries().Count == 0)
-        {
-            await DialogService.ShowOkAsync("出力", "出力する区間がありません。");
-            return;
-        }
-
-        await RakurakuCsvExporter.SaveAsync(GetExportEntries(), path);
-        await DialogService.ShowOkAsync("保存しました", path);
     }
 
-    private async Task SaveExcelAsync(string? path)
+    private void SelectAll_Click(object? sender, RoutedEventArgs e)
     {
-        if (path is null)
+        if (pendingRows.Count == 0)
         {
             return;
         }
 
-        if (GetExportEntries().Count == 0)
+        var selectAll = pendingRows.Any(row => !row.IsChecked);
+        suppressSelectAllSync = true;
+        try
         {
-            await DialogService.ShowOkAsync("出力", "出力する区間がありません。");
-            return;
+            foreach (var row in pendingRows)
+            {
+                row.IsChecked = selectAll;
+            }
+        }
+        finally
+        {
+            suppressSelectAllSync = false;
         }
 
-        await SuicaExcelExporter.SaveAsync(GetExportEntries(), AppHost.State.Settings, path);
-        await DialogService.ShowOkAsync("保存しました", path);
+        SyncSelectAllCheck();
+        PendingSelectionChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private async Task<string?> PickSavePathAsync(string suggestedName, IReadOnlyList<string> extensions)
+    private void RefreshPendingUi()
     {
-        var top = TopLevel.GetTopLevel(this);
-        if (top?.StorageProvider is not { } storage)
+        var hasRows = pendingRows.Count > 0;
+        PendingHintText.IsVisible = !hasRows;
+        SelectAllCheck.IsVisible = hasRows;
+        PendingItems.IsVisible = hasRows;
+        SyncSelectAllCheck();
+        if (!hasRows && string.IsNullOrWhiteSpace(StatusText.Text))
         {
-            return null;
+            StatusText.Text = "";
         }
-
-        var file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
-        {
-            Title = "保存先",
-            SuggestedFileName = suggestedName,
-            FileTypeChoices =
-            [
-                new FilePickerFileType("ファイル")
-                {
-                    Patterns = extensions.Select(e => $"*.{e}").ToList(),
-                },
-            ],
-        });
-
-        return file?.TryGetLocalPath();
     }
 
-    private async Task<string?> PickOpenPathAsync(IReadOnlyList<string> extensions, string title = "CSV を選択")
+    private void SyncSelectAllCheck()
+    {
+        if (suppressSelectAllSync)
+        {
+            return;
+        }
+
+        suppressSelectAllSync = true;
+        try
+        {
+            if (pendingRows.Count == 0)
+            {
+                SelectAllCheck.IsChecked = false;
+                return;
+            }
+
+            var checkedCount = pendingRows.Count(row => row.IsChecked);
+            SelectAllCheck.IsChecked = checkedCount == 0
+                ? false
+                : checkedCount == pendingRows.Count
+                    ? true
+                    : null;
+        }
+        finally
+        {
+            suppressSelectAllSync = false;
+        }
+    }
+
+    private async Task<string?> PickOpenPathAsync(IReadOnlyList<string> extensions, string title)
     {
         var top = TopLevel.GetTopLevel(this);
         if (top?.StorageProvider is not { } storage)
@@ -200,27 +255,25 @@ public partial class ExportView : UserControl
             AllowMultiple = false,
             FileTypeFilter =
             [
-                new FilePickerFileType("CSV") { Patterns = extensions.Select(e => $"*.{e}").ToList() },
+                new FilePickerFileType("PDF") { Patterns = extensions.Select(e => $"*.{e}").ToList() },
             ],
         });
 
         return files.Count > 0 ? files[0].TryGetLocalPath() : null;
     }
 
-    private async Task<string?> PickFolderAsync()
-    {
-        var top = TopLevel.GetTopLevel(this);
-        if (top?.StorageProvider is not { CanPickFolder: true } storage)
+    private static Keirohi_App.Models.TripEntry CloneEntry(Keirohi_App.Models.TripEntry source) =>
+        new()
         {
-            return null;
-        }
-
-        var folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
-        {
-            Title = "保存先フォルダ",
-            AllowMultiple = false,
-        });
-
-        return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
-    }
+            Id = source.Id,
+            Date = source.Date,
+            Destination = source.Destination,
+            Departure = source.Departure,
+            Arrival = source.Arrival,
+            Note = source.Note,
+            Amount = source.Amount,
+            Mode = source.Mode,
+            FromMobileSuicaPdf = source.FromMobileSuicaPdf,
+            PdfImportOrder = source.PdfImportOrder,
+        };
 }

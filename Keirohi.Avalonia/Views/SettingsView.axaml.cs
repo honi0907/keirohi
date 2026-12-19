@@ -22,6 +22,11 @@ public partial class SettingsView : UserControl
         StatementDatePicker.SelectedDateChanged += (_, _) => TryAutoSaveSettings();
         AutoFillFareToggle.IsCheckedChanged += (_, _) => TryAutoSaveSettings();
         ShowSuicaPreviewPngAndPrintToggle.IsCheckedChanged += (_, _) => TryAutoSaveSettings();
+        CloudflareAutoSyncService.StatusChanged += (_, message) =>
+        {
+            UpdateStatusText.Text = message;
+            RefreshSyncPanels();
+        };
     }
 
     public void OnNavigatedTo()
@@ -59,20 +64,23 @@ public partial class SettingsView : UserControl
         suppressProviderChange = true;
         SyncProviderBox.SelectedIndex = google ? 1 : 0;
         suppressProviderChange = false;
-        CloudflareSyncPanel.IsVisible = !google;
-        GoogleDriveSyncPanel.IsVisible = google;
-        if (google)
-        {
-            return;
-        }
+        CloudflareSyncPanel.IsVisible = true;
+        GoogleDriveSyncPanel.IsVisible = false;
 
         CloudflareApiUrlBox.Text = prefs.ApiBaseUrl;
         CloudflareEmailBox.Text = prefs.Email ?? "";
+        var loggedIn = !string.IsNullOrWhiteSpace(prefs.Token);
         var syncTime = CloudSyncSettingsHelper.FormatSyncTime(prefs.LastSyncedAt);
-        CloudflareStatusText.Text = string.IsNullOrWhiteSpace(prefs.Token)
-            ? $"未ログイン · 前回同期: {syncTime}"
-            : $"ログイン: {prefs.Email}（{prefs.Role}） · 前回同期: {syncTime}";
-        CloudflareAdminPanel.IsVisible = prefs.Role == "admin";
+        var autoStatus = string.IsNullOrWhiteSpace(CloudflareAutoSyncService.LastStatus)
+            ? ""
+            : $" · {CloudflareAutoSyncService.LastStatus}";
+        CloudflareStatusText.Text = loggedIn
+            ? $"ログイン: {prefs.Email}（{prefs.Role}） · 前回同期: {syncTime}{autoStatus}"
+            : $"未ログイン · 前回同期: {syncTime}";
+        CloudflareLoginFields.IsVisible = !loggedIn;
+        CloudflareAuthButton.Content = loggedIn ? "ログアウト" : "ログイン";
+        CloudflareSetupPanel.IsVisible = false;
+        CloudflareAdminPanel.IsVisible = false;
     }
 
     private void SyncProviderBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)
@@ -86,8 +94,42 @@ public partial class SettingsView : UserControl
         RefreshSyncPanels();
     }
 
-    private void SaveCloudflareApiUrl() =>
-        CloudflareSyncService.SaveApiBaseUrl(CloudflareApiUrlBox.Text ?? "");
+    private void SaveCloudflareApiUrl()
+    {
+        var url = CloudflareApiUrlBox.Text;
+        if (!string.IsNullOrWhiteSpace(url))
+        {
+            CloudflareSyncService.SaveApiBaseUrl(url);
+        }
+    }
+
+    private bool RememberLoginChecked => CloudflareRememberBox.IsChecked == true;
+
+    private void CloudflarePasswordReveal_Click(object? sender, RoutedEventArgs e) =>
+        TogglePasswordReveal(
+            CloudflarePasswordBox,
+            CloudflarePasswordRevealIcon,
+            CloudflarePasswordRevealOffIcon,
+            sender as Button);
+
+    private void CloudflarePasswordConfirmReveal_Click(object? sender, RoutedEventArgs e) =>
+        TogglePasswordReveal(
+            CloudflarePasswordConfirmBox,
+            CloudflarePasswordConfirmRevealIcon,
+            CloudflarePasswordConfirmRevealOffIcon,
+            sender as Button);
+
+    private static void TogglePasswordReveal(TextBox box, Control eye, Control eyeOff, Button? button)
+    {
+        var reveal = box.PasswordChar != '\0';
+        box.PasswordChar = reveal ? '\0' : '*';
+        eye.IsVisible = !reveal;
+        eyeOff.IsVisible = reveal;
+        if (button != null)
+        {
+            ToolTip.SetTip(button, reveal ? "パスワードを隠す" : "パスワードを表示");
+        }
+    }
 
     private async void CloudflareSetup_Click(object? sender, RoutedEventArgs e)
     {
@@ -104,27 +146,59 @@ public partial class SettingsView : UserControl
         }
     }
 
-    private async void CloudflareSignIn_Click(object? sender, RoutedEventArgs e)
+    private async void CloudflareSignup_Click(object? sender, RoutedEventArgs e)
     {
         SaveCloudflareApiUrl();
         var owner = TopLevel.GetTopLevel(this) as Window ?? AppHost.MainWindowInstance;
+        var password = CloudflarePasswordBox.Text ?? "";
+        if (password != (CloudflarePasswordConfirmBox.Text ?? ""))
+        {
+            await DialogService.ShowOkAsync("新規登録", "パスワード（確認）が一致しません。", owner);
+            return;
+        }
+
+        var (ok, message) = await CloudflareSyncService.SignupAsync(
+            CloudflareEmailBox.Text ?? "",
+            password,
+            RememberLoginChecked);
+        UpdateStatusText.Text = message;
+        RefreshSyncPanels();
+        await RefreshCloudflareUsersAsync();
+        if (!ok)
+        {
+            await DialogService.ShowOkAsync("新規登録", message, owner);
+            return;
+        }
+
+        CloudflareAutoSyncService.RequestStartupSync();
+    }
+
+    private async void CloudflareAuth_Click(object? sender, RoutedEventArgs e)
+    {
+        var owner = TopLevel.GetTopLevel(this) as Window ?? AppHost.MainWindowInstance;
+        if (!string.IsNullOrWhiteSpace(CloudflareSyncService.Load().Token))
+        {
+            await CloudflareSyncService.LogoutAsync();
+            UpdateStatusText.Text = "ログアウトしました。";
+            RefreshSyncPanels();
+            return;
+        }
+
+        SaveCloudflareApiUrl();
         var (ok, message) = await CloudflareSyncService.LoginAsync(
             CloudflareEmailBox.Text ?? "",
-            CloudflarePasswordBox.Text ?? "");
+            CloudflarePasswordBox.Text ?? "",
+            RememberLoginChecked);
         UpdateStatusText.Text = message;
         RefreshSyncPanels();
         await RefreshCloudflareUsersAsync();
         if (!ok)
         {
             await DialogService.ShowOkAsync("ログイン", message, owner);
+            return;
         }
-    }
 
-    private async void CloudflareSignOut_Click(object? sender, RoutedEventArgs e)
-    {
-        await CloudflareSyncService.LogoutAsync();
-        UpdateStatusText.Text = "ログアウトしました。";
-        RefreshSyncPanels();
+        CloudflareAutoSyncService.RequestStartupSync();
     }
 
     private async void CloudflareSyncNow_Click(object? sender, RoutedEventArgs e)

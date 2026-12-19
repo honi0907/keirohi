@@ -11,7 +11,7 @@ public static class SuicaEntryLimitHelper
         AppHost.State.Entries.Count >= AppStateService.MaxSuicaEntries;
 
     public static string LimitMessage =>
-        $"Suica明細は{AppStateService.MaxSuicaEntries}件までです。出力後に新しいセットで続けてください。";
+        $"Suica明細は{AppStateService.MaxSuicaEntries}件までです。CSV保存またはPDFで保存したあと、新しいセットで続けてください。";
 
     public static async Task<bool> BlockIfAtLimitWithExportOfferAsync()
     {
@@ -20,33 +20,14 @@ public static class SuicaEntryLimitHelper
             return false;
         }
 
-        await ShowLimitDialogAsync(LimitMessage);
+        await DialogService.ShowOkAsync("上限", LimitMessage);
         return true;
     }
 
     public static async Task OfferExportAfterFillAsync(string reason)
     {
-        var goExport = await DialogService.ShowConfirmAsync(
+        await DialogService.ShowOkAsync(
             $"{AppStateService.MaxSuicaEntries}件に達しました",
-            reason,
-            "出力画面へ",
-            "このまま");
-        if (goExport)
-        {
-            AppHost.MainWindowInstance?.NavigateToNavTag("export");
-        }
-    }
-
-    private static async Task ShowLimitDialogAsync(string message)
-    {
-        var goExport = await DialogService.ShowConfirmAsync(
-            "上限",
-            message,
-            "出力画面へ",
-            "閉じる");
-        if (goExport)
-        {
-            AppHost.MainWindowInstance?.NavigateToNavTag("export");
-        }
+            reason);
     }
 }

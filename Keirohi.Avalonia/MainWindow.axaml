@@ -16,9 +16,9 @@
           <ListBox x:Name="NavList" Grid.Row="0" MaxHeight="280" SelectionChanged="NavList_SelectionChanged"
                    Background="Transparent" BorderThickness="0">
             <ListBoxItem Tag="input">入力</ListBoxItem>
-            <ListBoxItem Tag="export">出力・取り込み</ListBoxItem>
+            <ListBoxItem Tag="export">取り込み</ListBoxItem>
             <ListBoxItem Tag="patterns">パターン</ListBoxItem>
-            <ListBoxItem Tag="settings">設定</ListBoxItem>
+            <ListBoxItem Tag="settings">設定・同期</ListBoxItem>
           </ListBox>
           <Border x:Name="PatternPaneSeparator" Grid.Row="1" Margin="12,4,12,0" BorderThickness="0,1,0,0"
                   BorderBrush="{DynamicResource ThemeBorderLowBrush}" IsVisible="False"/>
@@ -54,19 +54,36 @@
           <Button x:Name="SavePatternButton" Grid.Row="1" Grid.Column="0" MinHeight="40" Margin="12,8,12,0"
                   HorizontalAlignment="Stretch" Content="パターンを保存" Click="SavePatternButton_Click"
                   IsVisible="False" Classes="accent"/>
-          <Grid x:Name="RegistrationActionRow" Grid.Row="1" Grid.Column="1" Margin="4,8,0,0" ColumnDefinitions="*,2*">
+          <Grid x:Name="RegistrationActionRow" Grid.Row="1" Grid.Column="1" Margin="4,8,0,0" ColumnDefinitions="*,*,*">
             <Button x:Name="RegisterToEntriesButton" Grid.Column="0" MinHeight="40" Margin="0,0,4,0"
                     HorizontalAlignment="Stretch" Content="明細に登録" Click="RegisterToEntriesButton_Click"
                     IsEnabled="False" Classes="accent"/>
-            <Button x:Name="PdfSaveButton" Grid.Column="1" MinHeight="40" Margin="4,0,0,0"
+            <Button x:Name="CsvSaveButton" Grid.Column="1" MinHeight="40" Margin="4,0,4,0"
+                    HorizontalAlignment="Stretch" Content="CSV保存" Click="CsvSaveButton_Click"
+                    Classes="accent"/>
+            <Button x:Name="PdfSaveButton" Grid.Column="2" MinHeight="40" Margin="4,0,0,0"
                     HorizontalAlignment="Stretch" Content="PDFで保存…" Click="PdfSaveButton_Click"
                     Classes="accent"/>
           </Grid>
         </Grid>
       </Grid>
 
-      <TextBlock x:Name="LastSavedText" Margin="12,0,0,6" VerticalAlignment="Bottom" HorizontalAlignment="Left"
-                 FontSize="10" Opacity="0.65" IsHitTestVisible="False"/>
+      <Border x:Name="LastSavedBadge" Margin="8,0,0,4" Padding="6,2"
+              VerticalAlignment="Bottom" HorizontalAlignment="Left"
+              CornerRadius="4" Background="Transparent" IsHitTestVisible="False">
+        <Border.Transitions>
+          <Transitions>
+            <BrushTransition Property="Background" Duration="0:0:0.25"/>
+          </Transitions>
+        </Border.Transitions>
+        <TextBlock x:Name="LastSavedText" FontSize="10" Opacity="0.65">
+          <TextBlock.Transitions>
+            <Transitions>
+              <DoubleTransition Property="Opacity" Duration="0:0:0.25"/>
+            </Transitions>
+          </TextBlock.Transitions>
+        </TextBlock>
+      </Border>
     </Grid>
   </Grid>
 </Window>

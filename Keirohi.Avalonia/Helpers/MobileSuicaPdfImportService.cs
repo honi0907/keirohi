@@ -27,18 +27,11 @@ public static class MobileSuicaPdfImportService
         var room = MobileSuicaPdfImportPlanner.GetRoomInCurrentSet();
         if (MobileSuicaPdfImportPlanner.FitsInCurrentSetOnly(entries.Count, room))
         {
-            var confirm = new MobileSuicaPdfImportConfirmWindow(entries, skippedLines);
-            if (!await confirm.ShowDialog<bool>(owner))
-            {
-                return new ImportResult();
-            }
-
-            var selected = confirm.SelectedEntries;
-            AppHost.State.ImportEntries(selected);
+            AppHost.Undo.Run(() => AppHost.State.ImportEntries(entries));
             return new ImportResult
             {
                 Success = true,
-                ImportedEntryIds = selected.Select(e => e.Id).ToList(),
+                ImportedEntryIds = entries.Select(e => e.Id).ToList(),
             };
         }
 
@@ -60,7 +53,8 @@ public static class MobileSuicaPdfImportService
         }
 
         var toImport = dialog.SelectedEntries;
-        var importedIds = ApplySplitImport(toImport, firstCount, plan.UsesCurrentSet);
+        var importedIds = new List<string>();
+        AppHost.Undo.Run(() => importedIds = ApplySplitImport(toImport, firstCount, plan.UsesCurrentSet));
         return new ImportResult
         {
             Success = true,

@@ -3,17 +3,47 @@
  */
 (function () {
   const PREFS_KEY = "keirohi-cloudflare-sync-v1";
+  const SESSION_KEY = "keirohi-cloudflare-session-v1";
   const PROVIDER_KEY = "keirohi-sync-provider";
 
-  function loadPrefs() {
+  function readJson(storage, key) {
     try {
-      return JSON.parse(localStorage.getItem(PREFS_KEY) || "{}");
+      return JSON.parse(storage.getItem(key) || "null");
     } catch {
-      return {};
+      return null;
     }
   }
 
+  function loadPrefs() {
+    const stored = readJson(localStorage, PREFS_KEY) || {};
+    if (stored.token && stored.rememberLogin == null) {
+      stored.rememberLogin = true;
+    }
+    const session = readJson(sessionStorage, SESSION_KEY);
+    if (session && session.token) {
+      return { ...stored, ...session };
+    }
+    return stored;
+  }
+
   function savePrefs(prefs) {
+    if (prefs.token && prefs.rememberLogin === false) {
+      sessionStorage.setItem(
+        SESSION_KEY,
+        JSON.stringify({
+          token: prefs.token,
+          email: prefs.email,
+          role: prefs.role,
+          rememberLogin: false,
+        })
+      );
+      const disk = { ...prefs };
+      delete disk.token;
+      delete disk.role;
+      localStorage.setItem(PREFS_KEY, JSON.stringify(disk));
+      return;
+    }
+    sessionStorage.removeItem(SESSION_KEY);
     localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
   }
 
@@ -87,7 +117,28 @@
         throw new Error(await readError(response));
       }
     },
-    async login(email, password) {
+    async signup(email, password, rememberLogin) {
+      const base = apiBase();
+      if (!base) {
+        throw new Error("API の URL を入力してください。");
+      }
+      const response = await fetch(`${base}/signup`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      if (!response.ok) {
+        throw new Error(await readError(response));
+      }
+      const body = await response.json();
+      const prefs = loadPrefs();
+      prefs.token = body.token;
+      prefs.email = body.email;
+      prefs.role = body.role;
+      prefs.rememberLogin = rememberLogin !== false;
+      savePrefs(prefs);
+    },
+    async login(email, password, rememberLogin) {
       const base = apiBase();
       if (!base) {
         throw new Error("API の URL を入力してください。");
@@ -105,6 +156,7 @@
       prefs.token = body.token;
       prefs.email = body.email;
       prefs.role = body.role;
+      prefs.rememberLogin = rememberLogin !== false;
       savePrefs(prefs);
     },
     async logout() {
@@ -116,6 +168,7 @@
       delete prefs.token;
       delete prefs.email;
       delete prefs.role;
+      sessionStorage.removeItem(SESSION_KEY);
       savePrefs(prefs);
     },
     statusLine() {
@@ -154,12 +207,20 @@
               ? "目安: この端末とクラウドの両方が変わっています。"
               : "目安: 前回同期した内容と同じです。";
       if (!direction) {
-        return {
-          needsChoice: true,
-          remoteExists: Boolean(meta.exists),
-          modifiedTime: meta.updatedAt,
-          hint,
-        };
+        if (resolution === "conflict") {
+          return {
+            needsChoice: true,
+            remoteExists: Boolean(meta.exists),
+            modifiedTime: meta.updatedAt,
+            hint,
+          };
+        }
+        if (resolution === "same") {
+          prefs.lastSyncedAt = new Date().toISOString();
+          savePrefs(prefs);
+          return { ok: true, reloaded: false, message: "クラウドと既に同期済みです。" };
+        }
+        direction = resolution === "download" ? "remote" : "local";
       }
       if (hooks.createPreSyncBackup) {
         hooks.createPreSyncBackup();

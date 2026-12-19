@@ -453,6 +453,47 @@
       border-top: 1px solid var(--border);
       margin: 18px 0 12px;
     }
+
+    .password-field {
+      position: relative;
+      margin-bottom: 8px;
+    }
+
+    .password-field input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 10px 40px 10px 12px;
+      font-size: 16px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+    }
+
+    .password-reveal {
+      position: absolute;
+      right: 4px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      border: none;
+      background: transparent;
+      color: #5a5a5a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .password-reveal svg {
+      width: 20px;
+      height: 20px;
+      fill: currentColor;
+    }
+
+    .password-reveal svg[hidden] {
+      display: none;
+    }
   </style>
 </head>
 <body>
@@ -604,15 +645,15 @@
           <h3 id="dataShareTitle">データの同期</h3>
           <p class="hint" style="margin-top:0">明細・パターン・運賃履歴のみ。Suica 設定などは含みません。</p>
 
-          <div class="sync-sheet-group">
-            <h4 class="sync-sheet-heading">手動（JSON ファイル）</h4>
-            <p class="hint" style="margin-top:0">PC 版と同じ JSON でやり取りします。</p>
+          <details class="sync-sheet-group">
+            <summary class="sync-sheet-heading">手動（JSON ファイル）</summary>
+            <p class="hint" style="margin-top:8px">PC 版と同じ JSON でやり取りします。</p>
             <button type="button" class="primary" id="btnDownloadJson" style="width:100%">JSON をダウンロード</button>
             <button type="button" id="btnImportJson" style="width:100%;margin-top:8px">JSON を読み込む</button>
             <input type="file" id="importFileInput" accept=".json,application/json,.txt,text/plain" hidden />
-          </div>
+          </details>
 
-          <div class="sync-sheet-group">
+          <div class="sync-sheet-group" id="syncProviderGroup" hidden>
             <h4 class="sync-sheet-heading">同期先</h4>
             <select id="syncProviderSelect" style="width:100%;margin-bottom:8px">
               <option value="cloudflare">Cloudflare</option>
@@ -622,19 +663,41 @@
 
           <div class="sync-sheet-group" id="cloudflareSyncGroup">
             <h4 class="sync-sheet-heading">Cloudflare</h4>
-            <p class="hint" style="margin-top:0">メールとパスワードでログインし、keirohi-sync.json を同期します。</p>
-            <input type="url" id="cloudflareApiUrlInput" placeholder="https://keirohi-sync.example.workers.dev" style="width:100%;box-sizing:border-box;margin-bottom:8px" />
-            <input type="email" id="cloudflareEmailInput" placeholder="メール" style="width:100%;box-sizing:border-box;margin-bottom:8px" />
-            <input type="password" id="cloudflarePasswordInput" placeholder="パスワード" style="width:100%;box-sizing:border-box;margin-bottom:8px" />
-            <button type="button" id="btnCloudflareSignIn" style="width:100%">ログイン</button>
-            <button type="button" id="btnCloudflareSignOut" style="width:100%;margin-top:8px">ログアウト</button>
+            <p class="hint" style="margin-top:0">メールとパスワードでログインし、keirohi-sync.json を同期します。ログイン中はページを開いたときと保存後に自動で同期します。両方で内容が変わったときだけ確認します。</p>
+            <input type="url" id="cloudflareApiUrlInput" hidden />
+            <div id="cloudflareLoginFields">
+              <input type="email" id="cloudflareEmailInput" placeholder="メール" style="width:100%;box-sizing:border-box;margin-bottom:8px" />
+              <div class="password-field">
+                <input type="password" id="cloudflarePasswordInput" placeholder="パスワード（8文字以上）" />
+                <button type="button" class="password-reveal" data-password-target="cloudflarePasswordInput" aria-label="パスワードを表示">
+                  <svg class="password-reveal-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M12,4.5 C7,4.5 2.73,7.61 1,12 C2.73,16.39 7,19.5 12,19.5 C17,19.5 21.27,16.39 23,12 C21.27,7.61 17,4.5 12,4.5 Z M12,17 C9.24,17 7,14.76 7,12 C7,9.24 9.24,7 12,7 C14.76,7 17,9.24 17,12 C17,14.76 14.76,17 12,17 Z M12,9 C10.34,9 9,10.34 9,12 C9,13.66 10.34,15 12,15 C13.66,15 15,13.66 15,12 C15,10.34 13.66,9 12,9 Z"/></svg>
+                  <svg class="password-reveal-off" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M12,7 C14.76,7 17,9.24 17,12 C17,12.65 16.87,13.26 16.64,13.83 L19.56,16.75 C21.07,15.49 22.26,13.86 23,12 C21.27,7.61 17,4.5 12,4.5 C10.6,4.5 9.26,4.75 8,5.2 L10.17,7.37 C10.74,7.13 11.35,7 12,7 Z M2,4.27 L4.28,6.55 L4.74,7.01 C3.08,8.3 1.78,10.02 1,12 C2.73,16.39 7,19.5 12,19.5 C13.55,19.5 15.03,19.2 16.38,18.66 L16.8,19.08 L19.73,22 L21,20.73 L3.27,3 L2,4.27 Z M7.53,9.8 L9.08,11.35 C9.03,11.56 9,11.78 9,12 C9,13.66 10.34,15 12,15 C12.22,15 12.44,14.97 12.65,14.92 L14.2,16.47 C13.53,16.8 12.79,17 12,17 C9.24,17 7,14.76 7,12 C7,11.21 7.2,10.47 7.53,9.8 Z M11.84,9.02 L14.99,12.17 L15.01,12.01 C15.01,10.35 13.67,9.01 12.01,9.01 L11.84,9.02 Z"/></svg>
+                </button>
+              </div>
+              <div class="password-field">
+                <input type="password" id="cloudflarePasswordConfirmInput" placeholder="パスワード（確認）" />
+                <button type="button" class="password-reveal" data-password-target="cloudflarePasswordConfirmInput" aria-label="パスワードを表示">
+                  <svg class="password-reveal-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M12,4.5 C7,4.5 2.73,7.61 1,12 C2.73,16.39 7,19.5 12,19.5 C17,19.5 21.27,16.39 23,12 C21.27,7.61 17,4.5 12,4.5 Z M12,17 C9.24,17 7,14.76 7,12 C7,9.24 9.24,7 12,7 C14.76,7 17,9.24 17,12 C17,14.76 14.76,17 12,17 Z M12,9 C10.34,9 9,10.34 9,12 C9,13.66 10.34,15 12,15 C13.66,15 15,13.66 15,12 C15,10.34 13.66,9 12,9 Z"/></svg>
+                  <svg class="password-reveal-off" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M12,7 C14.76,7 17,9.24 17,12 C17,12.65 16.87,13.26 16.64,13.83 L19.56,16.75 C21.07,15.49 22.26,13.86 23,12 C21.27,7.61 17,4.5 12,4.5 C10.6,4.5 9.26,4.75 8,5.2 L10.17,7.37 C10.74,7.13 11.35,7 12,7 Z M2,4.27 L4.28,6.55 L4.74,7.01 C3.08,8.3 1.78,10.02 1,12 C2.73,16.39 7,19.5 12,19.5 C13.55,19.5 15.03,19.2 16.38,18.66 L16.8,19.08 L19.73,22 L21,20.73 L3.27,3 L2,4.27 Z M7.53,9.8 L9.08,11.35 C9.03,11.56 9,11.78 9,12 C9,13.66 10.34,15 12,15 C12.22,15 12.44,14.97 12.65,14.92 L14.2,16.47 C13.53,16.8 12.79,17 12,17 C9.24,17 7,14.76 7,12 C7,11.21 7.2,10.47 7.53,9.8 Z M11.84,9.02 L14.99,12.17 L15.01,12.01 C15.01,10.35 13.67,9.01 12.01,9.01 L11.84,9.02 Z"/></svg>
+                </button>
+              </div>
+              <label class="hint" style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+                <input type="checkbox" id="cloudflareRememberCheck" checked />
+                この端末でログインを記憶
+              </label>
+              <button type="button" id="btnCloudflareSignup" style="width:100%;margin-bottom:8px">新規登録</button>
+            </div>
+            <button type="button" id="btnCloudflareAuth" style="width:100%">ログイン</button>
             <button type="button" class="primary" id="btnCloudflareSyncNow" style="width:100%;margin-top:8px">今すぐ同期</button>
             <p class="hint" id="cloudflareSyncStatusText" style="margin-top:8px"></p>
-            <input type="password" id="cloudflareSetupTokenInput" placeholder="初回のセットアップトークン" style="width:100%;box-sizing:border-box;margin-top:8px" />
-            <button type="button" id="btnCloudflareSetup" style="width:100%;margin-top:8px">管理者を作成</button>
+            <div id="cloudflareSetupGroup" hidden>
+              <p class="hint" style="margin-top:8px">初回の管理者（セットアップトークン）。最初の1回だけ使います。作成したら、同じメールとパスワードでログインします。</p>
+              <input type="password" id="cloudflareSetupTokenInput" placeholder="初回のセットアップトークン" style="width:100%;box-sizing:border-box;margin-top:8px" />
+              <button type="button" id="btnCloudflareSetup" style="width:100%;margin-top:8px">管理者を作成</button>
+            </div>
           </div>
 
-          <div class="sync-sheet-group" id="googleSyncGroup">
+          <div class="sync-sheet-group" id="googleSyncGroup" hidden>
             <h4 class="sync-sheet-heading">Google Drive</h4>
             <p class="hint" style="margin-top:0">同期ボタンで Drive の更新日時を確認し、送るか受け取るか選びます。</p>
             <label class="hint" for="driveFolderNameInput" style="display:block;margin-bottom:4px">同期フォルダ名</label>
@@ -706,7 +769,7 @@
   <script>
     const STORAGE_KEY = "keirohi-mobile-prototype-v1";
     const MAX_ENTRIES = 54;
-    const APP_VERSION = "1.2.2";
+    const APP_VERSION = "1.2.3";
     let dataShareHistoryActive = false;
     /** @type {ServiceWorkerRegistration | undefined} */
     let swRegistration;
@@ -785,9 +848,13 @@
       state.lastModified = new Date().toISOString();
     }
 
+    let cloudAutoSyncSuppress = false;
+    let scheduleCloudAutoSync = function () {};
+
     function saveState() {
       state.lastModified = new Date().toISOString();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      scheduleCloudAutoSync();
     }
 
     function buildExportBundle() {
@@ -1665,8 +1732,8 @@
       if (window.KeirohiCloudflareSync) {
         const provider = KeirohiCloudflareSync.provider();
         document.getElementById("syncProviderSelect").value = provider;
-        document.getElementById("cloudflareSyncGroup").hidden = provider === "google";
-        document.getElementById("googleSyncGroup").hidden = provider !== "google";
+        document.getElementById("cloudflareSyncGroup").hidden = false;
+        document.getElementById("googleSyncGroup").hidden = true;
         const cp = KeirohiCloudflareSync.loadPrefs();
         if (cp.apiBaseUrl) {
           document.getElementById("cloudflareApiUrlInput").value = cp.apiBaseUrl;
@@ -1675,6 +1742,10 @@
           document.getElementById("cloudflareEmailInput").value = cp.email;
         }
         document.getElementById("cloudflareSyncStatusText").textContent = KeirohiCloudflareSync.statusLine();
+        const loggedIn = Boolean(cp.token);
+        document.getElementById("cloudflareLoginFields").hidden = loggedIn;
+        document.getElementById("btnCloudflareAuth").textContent = loggedIn ? "ログアウト" : "ログイン";
+        document.getElementById("cloudflareSetupGroup").hidden = true;
       }
       const hint = document.getElementById("easyUpdateHint");
       if (location.protocol === "file:") {
@@ -1697,7 +1768,7 @@
         return;
       }
       el.textContent = navigator.onLine
-        ? "モバイル Web · Drive / JSON で PC と同期（PWA 対応）"
+        ? "モバイル Web · Cloudflare / JSON で PC と同期（PWA 対応）"
         : "オフライン · 編集は可能";
     }
 
@@ -1863,20 +1934,43 @@
       const cloudHooks = {
         getShareJson: () => JSON.stringify(buildExportBundle(), null, 2),
         applyShareJson: (json) => {
-          applyImportBundle(JSON.parse(json));
-          renderPatterns();
-          renderEntries();
-          refreshInputLimit();
-          updateFareHint();
+          cloudAutoSyncSuppress = true;
+          try {
+            applyImportBundle(JSON.parse(json));
+            renderPatterns();
+            renderEntries();
+            refreshInputLimit();
+            updateFareHint();
+          } finally {
+            cloudAutoSyncSuppress = false;
+          }
         },
         createPreSyncBackup,
       };
 
       function saveCloudflareUrl() {
+        const typed = document.getElementById("cloudflareApiUrlInput").value.trim();
+        if (!typed) {
+          return;
+        }
         const prefs = KeirohiCloudflareSync.loadPrefs();
-        prefs.apiBaseUrl = document.getElementById("cloudflareApiUrlInput").value.trim();
+        prefs.apiBaseUrl = typed;
         KeirohiCloudflareSync.savePrefs(prefs);
       }
+
+      document.querySelectorAll(".password-reveal").forEach((button) => {
+        button.addEventListener("click", () => {
+          const input = document.getElementById(button.getAttribute("data-password-target"));
+          if (!input) {
+            return;
+          }
+          const reveal = input.type === "password";
+          input.type = reveal ? "text" : "password";
+          button.setAttribute("aria-label", reveal ? "パスワードを隠す" : "パスワードを表示");
+          button.querySelector(".password-reveal-on").hidden = reveal;
+          button.querySelector(".password-reveal-off").hidden = !reveal;
+        });
+      });
 
       document.getElementById("syncProviderSelect").addEventListener("change", (event) => {
         KeirohiCloudflareSync.setProvider(event.target.value);
@@ -1897,24 +1991,48 @@
         }
       });
 
-      document.getElementById("btnCloudflareSignIn").addEventListener("click", async () => {
+      document.getElementById("btnCloudflareSignup").addEventListener("click", async () => {
+        const password = document.getElementById("cloudflarePasswordInput").value;
+        const confirm = document.getElementById("cloudflarePasswordConfirmInput").value;
+        if (password !== confirm) {
+          toast("パスワード（確認）が一致しません。", "error");
+          return;
+        }
+        try {
+          saveCloudflareUrl();
+          await KeirohiCloudflareSync.signup(
+            document.getElementById("cloudflareEmailInput").value,
+            password,
+            document.getElementById("cloudflareRememberCheck").checked
+          );
+          renderDataShareUi();
+          toast("登録しました");
+          scheduleCloudAutoSync();
+        } catch (err) {
+          toast(err.message || "登録に失敗しました", "error");
+        }
+      });
+
+      document.getElementById("btnCloudflareAuth").addEventListener("click", async () => {
+        if (KeirohiCloudflareSync.loadPrefs().token) {
+          await KeirohiCloudflareSync.logout();
+          renderDataShareUi();
+          toast("ログアウトしました");
+          return;
+        }
         try {
           saveCloudflareUrl();
           await KeirohiCloudflareSync.login(
             document.getElementById("cloudflareEmailInput").value,
-            document.getElementById("cloudflarePasswordInput").value
+            document.getElementById("cloudflarePasswordInput").value,
+            document.getElementById("cloudflareRememberCheck").checked
           );
           renderDataShareUi();
           toast("ログインしました");
+          scheduleCloudAutoSync();
         } catch (err) {
           toast(err.message || "ログインに失敗しました", "error");
         }
-      });
-
-      document.getElementById("btnCloudflareSignOut").addEventListener("click", async () => {
-        await KeirohiCloudflareSync.logout();
-        renderDataShareUi();
-        toast("ログアウトしました");
       });
 
       function chooseCloudDirection(preview) {
@@ -1953,31 +2071,85 @@
         });
       }
 
-      async function runCloudSync(direction) {
+      let cloudAutoSyncTimer = 0;
+      let cloudAutoSyncRunning = false;
+      let cloudAutoSyncPending = false;
+
+      async function runCloudSync(direction, quiet) {
         try {
           saveCloudflareUrl();
           const result = await KeirohiCloudflareSync.sync(cloudHooks, direction);
           if (result.needsChoice) {
             const choice = await chooseCloudDirection(result);
             if (!choice) {
-              toast("同期をキャンセルしました", "info");
+              if (!quiet) {
+                toast("同期をキャンセルしました", "info");
+              } else {
+                document.getElementById("cloudflareSyncStatusText").textContent =
+                  `${KeirohiCloudflareSync.statusLine()} · 同期を保留しました。両方で内容が変わっています。`;
+              }
               return;
             }
-            return runCloudSync(choice);
+            return runCloudSync(choice, quiet);
           }
           renderDataShareUi();
-          toast(result.message || "同期しました", result.ok ? "success" : "error");
-          if (result.reloaded) {
+          if (!quiet || result.reloaded || (result.message && result.message !== "クラウドと既に同期済みです。")) {
+            if (!quiet) {
+              toast(result.message || "同期しました", result.ok ? "success" : "error");
+            } else if (result.message) {
+              document.getElementById("cloudflareSyncStatusText").textContent =
+                `${KeirohiCloudflareSync.statusLine()} · ${result.message}`;
+            }
+          }
+          if (result.reloaded && !quiet) {
             closeDataSharePanel();
           }
         } catch (err) {
-          toast(err.message || "同期に失敗しました", "error");
+          const message = err.message || "同期に失敗しました";
+          if (!quiet) {
+            toast(message, "error");
+          } else {
+            document.getElementById("cloudflareSyncStatusText").textContent =
+              `${KeirohiCloudflareSync.statusLine()} · ${message}`;
+          }
         }
       }
+
+      async function runCloudAutoSync() {
+        if (!KeirohiCloudflareSync.loadPrefs().token) {
+          return;
+        }
+        if (cloudAutoSyncRunning) {
+          cloudAutoSyncPending = true;
+          return;
+        }
+        cloudAutoSyncRunning = true;
+        try {
+          await runCloudSync(undefined, true);
+        } finally {
+          cloudAutoSyncRunning = false;
+          if (cloudAutoSyncPending) {
+            cloudAutoSyncPending = false;
+            scheduleCloudAutoSync();
+          }
+        }
+      }
+
+      scheduleCloudAutoSync = function () {
+        if (cloudAutoSyncSuppress || !KeirohiCloudflareSync.loadPrefs().token) {
+          return;
+        }
+        clearTimeout(cloudAutoSyncTimer);
+        cloudAutoSyncTimer = setTimeout(() => {
+          runCloudAutoSync();
+        }, 2000);
+      };
 
       document.getElementById("btnCloudflareSyncNow").addEventListener("click", () => {
         runCloudSync();
       });
+
+      runCloudAutoSync();
     }
 
     document.getElementById("btnRestoreLocal").addEventListener("click", () => {

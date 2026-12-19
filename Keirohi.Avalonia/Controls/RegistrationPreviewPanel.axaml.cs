@@ -23,6 +23,7 @@ public partial class RegistrationPreviewPanel : UserControl
 
     private bool suppressSetSelectionChange;
     private Func<Task>? registerAction;
+    private Func<bool>? registerEnabledCheck;
     private string? registrationNavTag;
     private Button? registerActionButton;
     private readonly ListBoxDragReorderController<TripEntryItem> entryReorder;
@@ -48,22 +49,26 @@ public partial class RegistrationPreviewPanel : UserControl
     public Task<string?> TryApplyPatternToEntriesAsync() =>
         PatternApplyPanel.TryApplyToEntriesAsync();
 
-    public void ConfigureRegistration(string? navTag, Func<Task>? action)
+    public void ConfigureRegistration(string? navTag, Func<Task>? action, Func<bool>? enabledCheck = null)
     {
         registrationNavTag = navTag;
         registerAction = action;
+        registerEnabledCheck = enabledCheck;
         RegisterMessageBanner.Hide();
 
-        var active = navTag is "input" or "patterns";
+        var active = navTag is "input" or "patterns" or "export";
         RegisterColumn.Opacity = active ? 1.0 : 0.45;
         PatternApplyPanel.IsEnabled = active && navTag == "patterns";
 
         InactiveRegisterHint.IsVisible = !active;
         InputRegisterHint.IsVisible = navTag == "input";
+        ImportRegisterHint.IsVisible = navTag == "export";
         PatternApplyPanel.IsVisible = navTag == "patterns";
 
         UpdateRegisterButtonEnabled();
     }
+
+    public void RefreshRegisterButton() => UpdateRegisterButtonEnabled();
 
     public void ShowRegisterMessage(string message, MessageBannerSeverity severity = MessageBannerSeverity.Success) =>
         RegisterMessageBanner.Show(message, severity);
@@ -108,6 +113,12 @@ public partial class RegistrationPreviewPanel : UserControl
     {
         if (registerActionButton is null)
         {
+            return;
+        }
+
+        if (registrationNavTag is "export")
+        {
+            registerActionButton.IsEnabled = registerEnabledCheck?.Invoke() ?? false;
             return;
         }
 
@@ -239,7 +250,7 @@ public partial class RegistrationPreviewPanel : UserControl
         {
             EntryLimitWarningBorder.IsVisible = true;
             EntryLimitWarningText.Text =
-                $"{max}件に達したため、これ以上は登録できません。Excel・印刷で出力したあと、新しいセットを作って続けてください。";
+                $"{max}件に達したため、これ以上は登録できません。CSV保存またはPDFで保存したあと、新しいセットを作って続けてください。";
             return;
         }
 
@@ -253,9 +264,6 @@ public partial class RegistrationPreviewPanel : UserControl
         EntryLimitWarningBorder.IsVisible = false;
         EntryLimitWarningText.Text = "";
     }
-
-    private void GoToExportPage_Click(object? sender, RoutedEventArgs e) =>
-        AppHost.MainWindowInstance?.NavigateToNavTag("export");
 
     private void EntrySetCombo_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
@@ -273,7 +281,7 @@ public partial class RegistrationPreviewPanel : UserControl
     }
 
     private void NewEntrySet_Click(object? sender, RoutedEventArgs e) =>
-        AppHost.State.AddEntrySet();
+        AppHost.Undo.Run(() => AppHost.State.AddEntrySet());
 
     private async void RenameEntrySet_Click(object? sender, RoutedEventArgs e)
     {
@@ -286,7 +294,7 @@ public partial class RegistrationPreviewPanel : UserControl
         var name = await DialogService.ShowPromptAsync("セット名の変更", active.Name, "例: 3月 前半");
         if (name is not null)
         {
-            AppHost.State.RenameEntrySet(active.Id, name);
+            AppHost.Undo.Run(() => AppHost.State.RenameEntrySet(active.Id, name));
         }
     }
 
@@ -310,9 +318,14 @@ public partial class RegistrationPreviewPanel : UserControl
             $"「{name}」とその中の登録をすべて削除しますか？",
             "削除",
             "キャンセル");
-        if (confirm && !AppHost.State.TryRemoveEntrySet(item.Id))
+        if (confirm)
         {
-            await DialogService.ShowOkAsync("削除", "削除できませんでした。");
+            var removed = false;
+            AppHost.Undo.Run(() => removed = AppHost.State.TryRemoveEntrySet(item.Id));
+            if (!removed)
+            {
+                await DialogService.ShowOkAsync("削除", "削除できませんでした。");
+            }
         }
     }
 
@@ -355,7 +368,7 @@ public partial class RegistrationPreviewPanel : UserControl
         var updated = await TripEntryEditDialog.ShowAsync(entry);
         if (updated is not null)
         {
-            AppHost.State.UpdateEntry(updated);
+            AppHost.Undo.Run(() => AppHost.State.UpdateEntry(updated));
         }
     }
 
@@ -377,7 +390,9 @@ public partial class RegistrationPreviewPanel : UserControl
             return;
         }
 
-        if (AppHost.State.MoveEntryToCorrectDatePosition(item.Id))
+        var moved = false;
+        AppHost.Undo.Run(() => moved = AppHost.State.MoveEntryToCorrectDatePosition(item.Id));
+        if (moved)
         {
             Reselect(item.Id);
         }
@@ -385,10 +400,19 @@ public partial class RegistrationPreviewPanel : UserControl
 
     private void DeleteSelected_Click(object? sender, RoutedEventArgs e)
     {
-        foreach (var item in GetSelectedEntryItems())
+        var ids = GetSelectedEntryItems().Select(item => item.Id).ToList();
+        if (ids.Count == 0)
         {
-            AppHost.State.RemoveEntry(item.Id);
+            return;
         }
+
+        AppHost.Undo.Run(() =>
+        {
+            foreach (var id in ids)
+            {
+                AppHost.State.RemoveEntry(id);
+            }
+        });
     }
 
     private async void ClearAll_Click(object? sender, RoutedEventArgs e)
@@ -406,7 +430,7 @@ public partial class RegistrationPreviewPanel : UserControl
             "キャンセル");
         if (confirm)
         {
-            AppHost.State.ClearEntries();
+            AppHost.Undo.Run(() => AppHost.State.ClearEntries());
         }
     }
 
@@ -470,7 +494,7 @@ public partial class RegistrationPreviewPanel : UserControl
             return;
         }
 
-        AppHost.State.ReorderEntries(orderedEntries);
+        AppHost.Undo.Run(() => AppHost.State.ReorderEntries(orderedEntries));
     }
 
     private bool StateMatchesItems()

@@ -40,6 +40,17 @@
       <Setter Property="HorizontalContentAlignment" Value="Center"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
+    <Style Selector="Button.passwordRevealButton">
+      <Setter Property="Width" Value="28"/>
+      <Setter Property="Height" Value="24"/>
+      <Setter Property="MinWidth" Value="28"/>
+      <Setter Property="MinHeight" Value="24"/>
+      <Setter Property="Padding" Value="2"/>
+      <Setter Property="Margin" Value="0,0,6,0"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
   </UserControl.Styles>
   <Grid MinHeight="0">
     <ScrollViewer x:Name="SettingsScrollViewer"
@@ -162,61 +173,108 @@
       <Border Classes="settingsSyncGroup">
         <StackPanel Spacing="12">
           <Border Classes="settingsSection" Background="#FFFFFFFF">
-            <StackPanel Spacing="8">
-              <TextBlock FontSize="16" FontWeight="SemiBold" Text="手動（JSON ファイル）"/>
-              <TextBlock Opacity="0.75"
-                         Text="ファイルで PC とスマホをやり取りします。"
-                         TextWrapping="Wrap"/>
-              <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                <Button Grid.Column="0" Content="ダウンロード…"
-                        Classes="settingsActionButton accent"
-                        Click="ManualShareExport_Click"/>
-                <Button Grid.Column="1" Content="読み込む…"
-                        Classes="settingsActionButton"
-                        Click="ManualShareImport_Click"/>
-              </Grid>
-              <TextBlock x:Name="JsonImportBackupStatusText" Opacity="0.75" FontSize="12"
-                         TextWrapping="Wrap"/>
-              <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                <Button Grid.Column="0" x:Name="RestoreJsonImportBackupButton"
-                        Content="取り込み前のデータに戻す"
-                        Classes="settingsActionButton"
-                        Click="RestoreJsonImportBackup_Click"/>
-              </Grid>
-              <TextBlock Opacity="0.65" FontSize="11"
-                         Text="読み込み直前のデータに戻します（直近1回分）。"
-                         TextWrapping="Wrap"/>
-            </StackPanel>
+            <Expander Header="手動（JSON ファイル）" IsExpanded="False">
+              <StackPanel Spacing="8" Margin="0,8,0,0">
+                <TextBlock Opacity="0.75"
+                           Text="ファイルで PC とスマホをやり取りします。"
+                           TextWrapping="Wrap"/>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                  <Button Grid.Column="0" Content="ダウンロード…"
+                          Classes="settingsActionButton accent"
+                          Click="ManualShareExport_Click"/>
+                  <Button Grid.Column="1" Content="読み込む…"
+                          Classes="settingsActionButton"
+                          Click="ManualShareImport_Click"/>
+                </Grid>
+                <TextBlock x:Name="JsonImportBackupStatusText" Opacity="0.75" FontSize="12"
+                           TextWrapping="Wrap"/>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                  <Button Grid.Column="0" x:Name="RestoreJsonImportBackupButton"
+                          Content="取り込み前のデータに戻す"
+                          Classes="settingsActionButton"
+                          Click="RestoreJsonImportBackup_Click"/>
+                </Grid>
+                <TextBlock Opacity="0.65" FontSize="11"
+                           Text="読み込み直前のデータに戻します（直近1回分）。"
+                           TextWrapping="Wrap"/>
+              </StackPanel>
+            </Expander>
           </Border>
 
           <Border Classes="settingsSection" Background="#FFFFFFFF">
             <StackPanel Spacing="8">
               <TextBlock FontSize="16" FontWeight="SemiBold" Text="同期"/>
-              <TextBlock Opacity="0.85" Text="同期先"/>
-              <ComboBox x:Name="SyncProviderBox" SelectionChanged="SyncProviderBox_SelectionChanged"/>
+              <TextBlock Opacity="0.85" Text="同期先" IsVisible="False"/>
+              <ComboBox x:Name="SyncProviderBox" SelectionChanged="SyncProviderBox_SelectionChanged" IsVisible="False"/>
               <StackPanel x:Name="CloudflareSyncPanel" Spacing="8">
                 <TextBlock Opacity="0.75"
-                           Text="メールとパスワードでログインし、keirohi-sync.json を同期します。"
+                           Text="メールとパスワードでログインし、keirohi-sync.json を同期します。ログイン中は起動時と保存後に自動で同期します。両方で内容が変わったときだけ確認します。"
                            TextWrapping="Wrap"/>
-                <TextBlock Opacity="0.85" Text="API の URL"/>
-                <TextBox x:Name="CloudflareApiUrlBox" Watermark="https://keirohi-sync.example.workers.dev"/>
-                <TextBlock Opacity="0.85" Text="メール"/>
-                <TextBox x:Name="CloudflareEmailBox"/>
-                <TextBlock Opacity="0.85" Text="パスワード"/>
-                <TextBox x:Name="CloudflarePasswordBox" PasswordChar="*"/>
-                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
-                  <Button Grid.Column="0" Content="ログイン" Classes="settingsActionButton" Click="CloudflareSignIn_Click"/>
-                  <Button Grid.Column="1" Content="ログアウト" Classes="settingsActionButton" Click="CloudflareSignOut_Click"/>
-                  <Button Grid.Column="2" Content="今すぐ同期" Classes="settingsActionButton accent" Click="CloudflareSyncNow_Click"/>
+                <TextBlock Opacity="0.85" Text="API の URL" IsVisible="False"/>
+                <TextBox x:Name="CloudflareApiUrlBox" Watermark="https://keirohi-sync.example.workers.dev" IsVisible="False"/>
+                <StackPanel x:Name="CloudflareLoginFields" Spacing="8">
+                  <TextBlock Opacity="0.85" Text="メール"/>
+                  <TextBox x:Name="CloudflareEmailBox"/>
+                  <TextBlock Opacity="0.85" Text="パスワード"/>
+                  <TextBox x:Name="CloudflarePasswordBox" PasswordChar="*">
+                    <TextBox.InnerRightContent>
+                      <Button Classes="passwordRevealButton"
+                              Click="CloudflarePasswordReveal_Click"
+                              ToolTip.Tip="パスワードを表示">
+                        <Panel Width="18" Height="18">
+                          <Path x:Name="CloudflarePasswordRevealIcon"
+                                Width="18" Height="18"
+                                Stretch="Uniform"
+                                Fill="#FF5A5A5A"
+                                Data="M12,4.5 C7,4.5 2.73,7.61 1,12 C2.73,16.39 7,19.5 12,19.5 C17,19.5 21.27,16.39 23,12 C21.27,7.61 17,4.5 12,4.5 Z M12,17 C9.24,17 7,14.76 7,12 C7,9.24 9.24,7 12,7 C14.76,7 17,9.24 17,12 C17,14.76 14.76,17 12,17 Z M12,9 C10.34,9 9,10.34 9,12 C9,13.66 10.34,15 12,15 C13.66,15 15,13.66 15,12 C15,10.34 13.66,9 12,9 Z"/>
+                          <Path x:Name="CloudflarePasswordRevealOffIcon"
+                                Width="18" Height="18"
+                                Stretch="Uniform"
+                                Fill="#FF5A5A5A"
+                                IsVisible="False"
+                                Data="M12,7 C14.76,7 17,9.24 17,12 C17,12.65 16.87,13.26 16.64,13.83 L19.56,16.75 C21.07,15.49 22.26,13.86 23,12 C21.27,7.61 17,4.5 12,4.5 C10.6,4.5 9.26,4.75 8,5.2 L10.17,7.37 C10.74,7.13 11.35,7 12,7 Z M2,4.27 L4.28,6.55 L4.74,7.01 C3.08,8.3 1.78,10.02 1,12 C2.73,16.39 7,19.5 12,19.5 C13.55,19.5 15.03,19.2 16.38,18.66 L16.8,19.08 L19.73,22 L21,20.73 L3.27,3 L2,4.27 Z M7.53,9.8 L9.08,11.35 C9.03,11.56 9,11.78 9,12 C9,13.66 10.34,15 12,15 C12.22,15 12.44,14.97 12.65,14.92 L14.2,16.47 C13.53,16.8 12.79,17 12,17 C9.24,17 7,14.76 7,12 C7,11.21 7.2,10.47 7.53,9.8 Z M11.84,9.02 L14.99,12.17 L15.01,12.01 C15.01,10.35 13.67,9.01 12.01,9.01 L11.84,9.02 Z"/>
+                        </Panel>
+                      </Button>
+                    </TextBox.InnerRightContent>
+                  </TextBox>
+                  <TextBlock Opacity="0.85" Text="パスワード（確認）"/>
+                  <TextBox x:Name="CloudflarePasswordConfirmBox" PasswordChar="*">
+                    <TextBox.InnerRightContent>
+                      <Button Classes="passwordRevealButton"
+                              Click="CloudflarePasswordConfirmReveal_Click"
+                              ToolTip.Tip="パスワードを表示">
+                        <Panel Width="18" Height="18">
+                          <Path x:Name="CloudflarePasswordConfirmRevealIcon"
+                                Width="18" Height="18"
+                                Stretch="Uniform"
+                                Fill="#FF5A5A5A"
+                                Data="M12,4.5 C7,4.5 2.73,7.61 1,12 C2.73,16.39 7,19.5 12,19.5 C17,19.5 21.27,16.39 23,12 C21.27,7.61 17,4.5 12,4.5 Z M12,17 C9.24,17 7,14.76 7,12 C7,9.24 9.24,7 12,7 C14.76,7 17,9.24 17,12 C17,14.76 14.76,17 12,17 Z M12,9 C10.34,9 9,10.34 9,12 C9,13.66 10.34,15 12,15 C13.66,15 15,13.66 15,12 C15,10.34 13.66,9 12,9 Z"/>
+                          <Path x:Name="CloudflarePasswordConfirmRevealOffIcon"
+                                Width="18" Height="18"
+                                Stretch="Uniform"
+                                Fill="#FF5A5A5A"
+                                IsVisible="False"
+                                Data="M12,7 C14.76,7 17,9.24 17,12 C17,12.65 16.87,13.26 16.64,13.83 L19.56,16.75 C21.07,15.49 22.26,13.86 23,12 C21.27,7.61 17,4.5 12,4.5 C10.6,4.5 9.26,4.75 8,5.2 L10.17,7.37 C10.74,7.13 11.35,7 12,7 Z M2,4.27 L4.28,6.55 L4.74,7.01 C3.08,8.3 1.78,10.02 1,12 C2.73,16.39 7,19.5 12,19.5 C13.55,19.5 15.03,19.2 16.38,18.66 L16.8,19.08 L19.73,22 L21,20.73 L3.27,3 L2,4.27 Z M7.53,9.8 L9.08,11.35 C9.03,11.56 9,11.78 9,12 C9,13.66 10.34,15 12,15 C12.22,15 12.44,14.97 12.65,14.92 L14.2,16.47 C13.53,16.8 12.79,17 12,17 C9.24,17 7,14.76 7,12 C7,11.21 7.2,10.47 7.53,9.8 Z M11.84,9.02 L14.99,12.17 L15.01,12.01 C15.01,10.35 13.67,9.01 12.01,9.01 L11.84,9.02 Z"/>
+                        </Panel>
+                      </Button>
+                    </TextBox.InnerRightContent>
+                  </TextBox>
+                  <CheckBox x:Name="CloudflareRememberBox" Content="この端末でログインを記憶" IsChecked="True"/>
+                  <Button Content="新規登録" Classes="settingsActionButton" HorizontalAlignment="Left" Click="CloudflareSignup_Click"/>
+                </StackPanel>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                  <Button Grid.Column="0" x:Name="CloudflareAuthButton" Content="ログイン" Classes="settingsActionButton" Click="CloudflareAuth_Click"/>
+                  <Button Grid.Column="1" Content="今すぐ同期" Classes="settingsActionButton accent" Click="CloudflareSyncNow_Click"/>
                 </Grid>
                 <TextBlock x:Name="CloudflareStatusText" Opacity="0.75" FontSize="12" TextWrapping="Wrap"/>
-                <StackPanel Spacing="8">
+                <StackPanel x:Name="CloudflareSetupPanel" Spacing="8" IsVisible="False">
                   <TextBlock Opacity="0.85" Text="初回の管理者（セットアップトークン）"/>
+                  <TextBlock Opacity="0.65" FontSize="11" Text="最初の1回だけ使います。作成したら、同じメールとパスワードでログインします。" TextWrapping="Wrap"/>
                   <TextBox x:Name="CloudflareSetupTokenBox" PasswordChar="*" Watermark="SETUP_TOKEN"/>
                   <Button Content="管理者を作成" Classes="settingsActionButton" HorizontalAlignment="Left" Click="CloudflareSetup_Click"/>
                 </StackPanel>
                 <StackPanel x:Name="CloudflareAdminPanel" Spacing="8" IsVisible="False">
-                  <TextBlock FontWeight="SemiBold" Text="管理者"/>
+                  <TextBlock FontWeight="SemiBold" Text="ユーザー管理"/>
                   <TextBlock Opacity="0.75" Text="アカウントの追加、停止、パスワード再発行です。交通費の中身は見えません。" TextWrapping="Wrap"/>
                   <TextBox x:Name="CloudflareNewUserEmailBox" Watermark="追加するメール"/>
                   <TextBox x:Name="CloudflareNewUserPasswordBox" PasswordChar="*" Watermark="パスワード（8文字以上）"/>
@@ -232,7 +290,7 @@
             </StackPanel>
           </Border>
 
-          <Border x:Name="GoogleDriveSyncPanel" Classes="settingsSection" Background="#FFFFFFFF">
+          <Border x:Name="GoogleDriveSyncPanel" Classes="settingsSection" Background="#FFFFFFFF" IsVisible="False">
             <StackPanel Spacing="8">
               <TextBlock FontSize="16" FontWeight="SemiBold" Text="Google Drive"/>
               <TextBlock Opacity="0.75"

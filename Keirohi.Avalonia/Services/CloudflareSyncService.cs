@@ -25,6 +25,8 @@ public sealed class CloudflareSyncPreferences
     public string? LastSyncedLocalContentHash { get; set; }
 
     public string? LastSyncedRemoteSha256 { get; set; }
+
+    public bool? RememberLogin { get; set; }
 }
 
 public sealed class CloudflareUserRow
@@ -51,7 +53,51 @@ internal static class CloudflareSyncService
     private static string FilePath =>
         Path.Combine(DataPersistenceStatusHelper.DataDirectory, "cloudflare-sync.json");
 
+    private static CloudflareSyncPreferences? liveSession;
+
     public static CloudflareSyncPreferences Load()
+    {
+        var loaded = ReadFile();
+        if (liveSession != null && !string.IsNullOrWhiteSpace(liveSession.Token))
+        {
+            loaded.Token = liveSession.Token;
+            loaded.Email = liveSession.Email;
+            loaded.Role = liveSession.Role;
+            loaded.RememberLogin = liveSession.RememberLogin;
+        }
+
+        return loaded;
+    }
+
+    public static void Save(CloudflareSyncPreferences prefs)
+    {
+        liveSession = prefs;
+        var disk = ReadFile();
+        disk.Provider = prefs.Provider;
+        disk.ApiBaseUrl = string.IsNullOrWhiteSpace(prefs.ApiBaseUrl)
+            ? CloudflareSyncPreferences.DefaultApiBaseUrl
+            : prefs.ApiBaseUrl;
+        disk.Email = prefs.Email;
+        disk.LastSyncedAt = prefs.LastSyncedAt;
+        disk.LastSyncedLocalContentHash = prefs.LastSyncedLocalContentHash;
+        disk.LastSyncedRemoteSha256 = prefs.LastSyncedRemoteSha256;
+        disk.RememberLogin = prefs.RememberLogin;
+        if (prefs.RememberLogin == false)
+        {
+            disk.Token = null;
+            disk.Role = null;
+        }
+        else
+        {
+            disk.Token = prefs.Token;
+            disk.Role = prefs.Role;
+        }
+
+        Directory.CreateDirectory(DataPersistenceStatusHelper.DataDirectory);
+        File.WriteAllText(FilePath, JsonSerializer.Serialize(disk, JsonOptions));
+    }
+
+    private static CloudflareSyncPreferences ReadFile()
     {
         if (!File.Exists(FilePath))
         {
@@ -67,18 +113,17 @@ internal static class CloudflareSyncService
                 loaded.ApiBaseUrl = CloudflareSyncPreferences.DefaultApiBaseUrl;
             }
 
+            if (!string.IsNullOrWhiteSpace(loaded.Token) && loaded.RememberLogin is null)
+            {
+                loaded.RememberLogin = true;
+            }
+
             return loaded;
         }
         catch
         {
             return new CloudflareSyncPreferences();
         }
-    }
-
-    public static void Save(CloudflareSyncPreferences prefs)
-    {
-        Directory.CreateDirectory(DataPersistenceStatusHelper.DataDirectory);
-        File.WriteAllText(FilePath, JsonSerializer.Serialize(prefs, JsonOptions));
     }
 
     public static bool IsGoogleSelected =>
@@ -116,9 +161,39 @@ internal static class CloudflareSyncService
         return await SendOkAsync(request, cancellationToken, "管理者を作成しました。続けてログインしてください。");
     }
 
+    public static async Task<(bool Ok, string Message)> SignupAsync(
+        string email,
+        string password,
+        bool rememberLogin,
+        CancellationToken cancellationToken = default)
+    {
+        var prefs = Load();
+        if (string.IsNullOrWhiteSpace(prefs.ApiBaseUrl))
+        {
+            return (false, "API の URL を入力してください。");
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{prefs.ApiBaseUrl}/signup");
+        request.Content = JsonContent(new { email, password });
+        var (ok, body, error) = await SendAsync(request, cancellationToken);
+        if (!ok)
+        {
+            return (false, error);
+        }
+
+        using var doc = JsonDocument.Parse(body);
+        prefs.Token = doc.RootElement.GetProperty("token").GetString();
+        prefs.Email = doc.RootElement.GetProperty("email").GetString();
+        prefs.Role = doc.RootElement.GetProperty("role").GetString();
+        prefs.RememberLogin = rememberLogin;
+        Save(prefs);
+        return (true, $"登録しました。\n{prefs.Email}");
+    }
+
     public static async Task<(bool Ok, string Message)> LoginAsync(
         string email,
         string password,
+        bool rememberLogin,
         CancellationToken cancellationToken = default)
     {
         var prefs = Load();
@@ -139,6 +214,7 @@ internal static class CloudflareSyncService
         prefs.Token = doc.RootElement.GetProperty("token").GetString();
         prefs.Email = doc.RootElement.GetProperty("email").GetString();
         prefs.Role = doc.RootElement.GetProperty("role").GetString();
+        prefs.RememberLogin = rememberLogin;
         Save(prefs);
         return (true, $"ログインしました。\n{prefs.Email}");
     }
@@ -163,6 +239,7 @@ internal static class CloudflareSyncService
         prefs.Token = null;
         prefs.Email = null;
         prefs.Role = null;
+        liveSession = null;
         Save(prefs);
     }
 
@@ -202,7 +279,7 @@ internal static class CloudflareSyncService
     }
 
     public static async Task<GoogleDriveSyncResult> SyncAsync(
-        CloudSyncConflictChoice? conflictResolution,
+        CloudSyncConflictChoice? conflictResolution = null,
         CancellationToken cancellationToken = default)
     {
         var prefs = Load();
@@ -211,16 +288,45 @@ internal static class CloudflareSyncService
             return Fail("先に Cloudflare でログインしてください。");
         }
 
-        if (conflictResolution is null)
-        {
-            return Fail("同期の方向が指定されていません。");
-        }
-
-        LocalDataSyncBackupService.CreatePreSyncBackup();
         try
         {
             var meta = await GetMetaAsync(prefs, cancellationToken);
-            if (conflictResolution == CloudSyncConflictChoice.TakeRemote)
+            var localJson = AppHost.State.BuildManualShareJson();
+            var localHash = ManualShareContentHasher.ComputeHashFromShareJson(localJson);
+            var resolution = ManualShareSyncDecision.Resolve(
+                localHash,
+                prefs.LastSyncedLocalContentHash,
+                meta.Sha256,
+                prefs.LastSyncedRemoteSha256);
+
+            if (resolution == ManualShareSyncResolution.ConflictBothChanged && conflictResolution is null)
+            {
+                return new GoogleDriveSyncResult
+                {
+                    Ok = false,
+                    NeedsConflictChoice = true,
+                    Message = "PC とクラウドの両方でデータが変更されています。どちらを残すか選んでください。",
+                };
+            }
+
+            if (resolution == ManualShareSyncResolution.AlreadyUpToDate)
+            {
+                prefs.LastSyncedAt = DateTimeOffset.Now;
+                Save(prefs);
+                return new GoogleDriveSyncResult { Ok = true, Message = "クラウドと既に同期済みです。" };
+            }
+
+            var effective = resolution;
+            if (resolution == ManualShareSyncResolution.ConflictBothChanged)
+            {
+                effective = conflictResolution == CloudSyncConflictChoice.PushLocal
+                    ? ManualShareSyncResolution.Upload
+                    : ManualShareSyncResolution.Download;
+            }
+
+            LocalDataSyncBackupService.CreatePreSyncBackup();
+
+            if (effective == ManualShareSyncResolution.Download)
             {
                 if (!meta.Exists)
                 {
@@ -242,8 +348,6 @@ internal static class CloudflareSyncService
                 };
             }
 
-            var localJson = AppHost.State.BuildManualShareJson();
-            var localHash = ManualShareContentHasher.ComputeHashFromShareJson(localJson);
             var uploaded = await PutFileAsync(prefs, localJson, cancellationToken);
             prefs.LastSyncedLocalContentHash = localHash;
             prefs.LastSyncedRemoteSha256 = uploaded;

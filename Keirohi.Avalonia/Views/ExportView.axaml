@@ -1,16 +1,28 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:models="clr-namespace:Keirohi.Avalonia.Models"
              x:Class="Keirohi.Avalonia.Views.ExportView">
-  <ScrollViewer Padding="16,12,16,20">
-    <StackPanel MaxWidth="400" Spacing="12">
-      <TextBlock x:Name="PeriodText" TextWrapping="Wrap"/>
-      <Button Content="楽楽精算 CSV を保存" Click="ExportCsv_Click" Classes="accent"/>
-      <Button Content="モバイル Suica Excel を保存" Click="ExportExcel_Click" IsEnabled="False" Opacity="0.45"/>
-      <Button Content="CSV + Excel を一括保存（同じフォルダ）" Click="ExportBoth_Click" IsEnabled="False" Opacity="0.45"/>
-      <Button Content="楽楽精算 CSV を取り込み（追加）" Click="ImportCsv_Click" IsEnabled="False" Opacity="0.45"/>
-      <Button Content="モバイル Suica PDF を取り込み（追加）" Click="ImportPdf_Click" Classes="accent"/>
-      <TextBlock Opacity="0.75" Text="右側のコンボで保存セットを切り替えられます。取り込み・出力・プレビューは選択中のセットが対象です。" TextWrapping="Wrap"/>
-      <TextBlock x:Name="StatusText" Opacity="0.8" TextWrapping="Wrap"/>
-    </StackPanel>
-  </ScrollViewer>
+  <Grid RowDefinitions="Auto,Auto,*" Margin="16,12,16,20">
+    <Button Grid.Row="0" Content="モバイル Suica PDF を取り込み（追加）" Click="ImportPdf_Click"
+            Classes="accent" HorizontalAlignment="Stretch" MinHeight="36"/>
+    <TextBlock Grid.Row="1" x:Name="StatusText" Opacity="0.8" TextWrapping="Wrap" Margin="0,12,0,8"/>
+    <Border Grid.Row="2" Padding="8" CornerRadius="6" BorderThickness="1"
+            BorderBrush="{DynamicResource ThemeBorderLowBrush}">
+      <Grid RowDefinitions="Auto,Auto,*">
+        <TextBlock x:Name="PendingHintText" Opacity="0.7" TextWrapping="Wrap"
+                   Text="PDFを取り込むと、ここに一覧が出ます。チェックした行を右下の「明細に登録」で追加します。"/>
+        <CheckBox Grid.Row="1" x:Name="SelectAllCheck" Content="すべて選択" IsThreeState="True"
+                  Margin="0,0,0,4" Click="SelectAll_Click"/>
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+          <ItemsControl x:Name="PendingItems">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="models:MobileSuicaPdfImportRowItem">
+                <CheckBox IsChecked="{Binding IsChecked}" Content="{Binding Line}" Margin="0,2"/>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </Grid>
+    </Border>
+  </Grid>
 </UserControl>

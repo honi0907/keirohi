@@ -55,11 +55,14 @@ public partial class RoutePatternListPane : UserControl
             };
             item.Click += (_, _) =>
             {
-                foreach (var row in GetSelectedPatternRows())
+                AppHost.Undo.Run(() =>
                 {
-                    draft.SetPatternListColor(row.Pattern, captured.Hex);
-                    row.Refresh();
-                }
+                    foreach (var row in GetSelectedPatternRows())
+                    {
+                        draft.SetPatternListColor(row.Pattern, captured.Hex);
+                        row.Refresh();
+                    }
+                });
             };
             ColorContextMenu.Items.Add(item);
         }
@@ -195,7 +198,8 @@ public partial class RoutePatternListPane : UserControl
         }
     }
 
-    private void NewPattern_Click(object? sender, RoutedEventArgs e) => draft.AddNewPattern();
+    private void NewPattern_Click(object? sender, RoutedEventArgs e) =>
+        AppHost.Undo.Run(() => draft.AddNewPattern());
 
     private async void DeletePattern_Click(object? sender, RoutedEventArgs e)
     {
@@ -215,7 +219,7 @@ public partial class RoutePatternListPane : UserControl
             "キャンセル");
         if (confirm)
         {
-            draft.DeletePatterns(selectedRows.Select(r => r.Pattern).ToList());
+            AppHost.Undo.Run(() => draft.DeletePatterns(selectedRows.Select(r => r.Pattern).ToList()));
         }
     }
 
@@ -226,7 +230,7 @@ public partial class RoutePatternListPane : UserControl
             return false;
         }
 
-        draft.SyncDraftOrder(rows.Select(r => r.Pattern).ToList());
+        AppHost.Undo.Run(() => draft.SyncDraftOrder(rows.Select(r => r.Pattern).ToList()));
         return true;
     }
 
@@ -242,7 +246,7 @@ public partial class RoutePatternListPane : UserControl
             }
         }
 
-        draft.SyncDraftOrder(orderedRows.Select(r => r.Pattern).ToList());
+        AppHost.Undo.Run(() => draft.SyncDraftOrder(orderedRows.Select(r => r.Pattern).ToList()));
     }
 
     private bool DraftMatchesRows()

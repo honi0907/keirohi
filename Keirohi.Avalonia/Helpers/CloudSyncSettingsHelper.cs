@@ -60,6 +60,7 @@ internal static class CloudSyncSettingsHelper
         if (result.Reloaded)
         {
             AppHost.State.ReloadAfterExternalRestore();
+            AppHost.AfterExternalDataReload();
             AppThemeHelper.Apply(AppHost.State.Settings);
         }
 
@@ -82,41 +83,10 @@ internal static class CloudSyncSettingsHelper
             "「Drive から受け取る」は Drive の内容でこの PC を上書きします。";
     }
 
-    public static async Task<string> RunCloudflareSyncNowAsync(Window? owner)
-    {
-        var preview = await CloudflareSyncService.InspectAsync();
-        if (!preview.Ok)
-        {
-            return preview.Message;
-        }
+    public static Task<string> RunCloudflareSyncNowAsync(Window? owner) =>
+        CloudflareAutoSyncService.RunInteractiveAsync(owner);
 
-        var choice = await DialogService.ShowThreeButtonAsync(
-            "同期",
-            BuildCloudflareChoiceMessage(preview),
-            "クラウドに送る",
-            "クラウドから受け取る",
-            "キャンセル",
-            owner,
-            520);
-        if (choice is not ("primary" or "secondary"))
-        {
-            return "同期をキャンセルしました。";
-        }
-
-        var resolution = choice == "primary"
-            ? CloudSyncConflictChoice.PushLocal
-            : CloudSyncConflictChoice.TakeRemote;
-        var result = await CloudflareSyncService.SyncAsync(resolution);
-        if (result.Reloaded)
-        {
-            AppHost.State.ReloadAfterExternalRestore();
-            AppThemeHelper.Apply(AppHost.State.Settings);
-        }
-
-        return result.Message;
-    }
-
-    private static string BuildCloudflareChoiceMessage(GoogleDriveSyncPreview preview)
+    internal static string BuildCloudflareChoiceMessage(GoogleDriveSyncPreview preview)
     {
         var remoteTime = preview.RemoteExists
             ? FormatSyncTime(preview.DriveModifiedAt)
@@ -149,6 +119,7 @@ internal static class CloudSyncSettingsHelper
         {
             LocalDataSyncBackupService.RestorePreSyncBackup();
             AppHost.State.ReloadAfterExternalRestore();
+            AppHost.AfterExternalDataReload();
             AppThemeHelper.Apply(AppHost.State.Settings);
             return Task.FromResult((true, "同期前のローカルデータに戻しました。"));
         }

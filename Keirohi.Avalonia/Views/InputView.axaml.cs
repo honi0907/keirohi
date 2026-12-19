@@ -201,7 +201,7 @@ public partial class InputView : UserControl
         }
 
         var wasBelowLimit = AppHost.State.Entries.Count < AppStateService.MaxSuicaEntries;
-        AppHost.State.AddEntry(new TripEntry
+        AppHost.Undo.Run(() => AppHost.State.AddEntry(new TripEntry
         {
             Date = date,
             Destination = destination,
@@ -210,7 +210,7 @@ public partial class InputView : UserControl
             Note = NoteBox.Text?.Trim() ?? "",
             Amount = amount,
             Mode = GetSelectedMode(),
-        });
+        }));
 
         AmountBox.Text = "";
         NoteBox.Text = "";

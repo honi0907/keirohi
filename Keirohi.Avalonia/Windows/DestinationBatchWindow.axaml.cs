@@ -183,7 +183,7 @@ public partial class DestinationBatchWindow : Window
             }
         }
 
-        AppHost.State.UpdateEntryDestinations(map);
+        AppHost.Undo.Run(() => AppHost.State.UpdateEntryDestinations(map));
         Close(true);
     }
 

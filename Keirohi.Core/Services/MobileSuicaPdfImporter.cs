@@ -38,6 +38,15 @@ public static class MobileSuicaPdfImporter
         @"([+-](?:\d{1,3}(?:,\d{3})+(?=\d{2}(?:ﾊﾞｽ等|バス等))|\d+(?=\d{2}(?:ﾊﾞｽ等|バス等))))(\d{2})(?:ﾊﾞｽ等|バス等)([^\\]+?)\\([\d,]+)(\d{2})(?=[+-]|入金|残高|ご利用|\d{4}/|$)",
         RegexOptions.Compiled);
 
+    /// <summary>公式の利用履歴 PDF（残高列なし。列順: 利用額・月・種別…・日）が PdfPig で連結される形式。</summary>
+    private static readonly Regex UsageHistoryTrainRegex = new(
+        @"([+-](?:\d{1,3}(?:,\d{3})+(?=\d{2}[＊\*]?入)|\d+(?=\d{2}[＊\*]?入)))(\d{2})[＊\*]?入(.+?)出(.+?)(\d{2})(?=[+-]|入金|\*|$)",
+        RegexOptions.Compiled);
+
+    private static readonly Regex UsageHistoryBusRegex = new(
+        @"([+-](?:\d{1,3}(?:,\d{3})+(?=\d{2}(?:ﾊﾞｽ等|バス等))|\d+(?=\d{2}(?:ﾊﾞｽ等|バス等))))(\d{2})(?:ﾊﾞｽ等|バス等)(.+?)(\d{2})(?=[+-]|入金|\*|$)",
+        RegexOptions.Compiled);
+
     public static MobileSuicaPdfParseResult ParseFile(string pdfPath)
     {
         using var document = PdfDocument.Open(pdfPath);
@@ -75,6 +84,16 @@ public static class MobileSuicaPdfImporter
             {
                 Entries = entries,
                 SkippedLines = columnarSkipped,
+            };
+        }
+
+        if (TryParseUsageHistoryColumnar(text, referenceDate, seen, entries, ref pdfOrder, out var usageSkipped))
+        {
+            SortEntriesForImport(entries);
+            return new MobileSuicaPdfParseResult
+            {
+                Entries = entries,
+                SkippedLines = usageSkipped,
             };
         }
 
@@ -245,6 +264,71 @@ public static class MobileSuicaPdfImporter
                     departureGroup: 3,
                     arrivalGroup: 0,
                     dayGroup: 5,
+                    TransportMode.Bus,
+                    seen,
+                    entries,
+                    ref pdfOrder);
+            if (!ok)
+            {
+                skipped++;
+            }
+        }
+
+        skipped += CountColumnarSkippedRows(compact);
+        return entries.Count > 0;
+    }
+
+    private static bool TryParseUsageHistoryColumnar(
+        string text,
+        DateTime referenceDate,
+        HashSet<string> seen,
+        List<TripEntry> entries,
+        ref int pdfOrder,
+        out int skipped)
+    {
+        skipped = 0;
+        var compact = Regex.Replace(text, @"[\s\r\n　]+", "");
+        if (!ColumnarAmountPrefix.IsMatch(compact) ||
+            compact.Contains('\\', StringComparison.Ordinal) ||
+            (!Regex.IsMatch(compact, @"[＊\*]?入.+?出.+?\d{2}(?=[+-]|入金|\*|$)") &&
+             !Regex.IsMatch(compact, @"(?:ﾊﾞｽ等|バス等).+?\d{2}(?=[+-]|入金|\*|$)")))
+        {
+            return false;
+        }
+
+        var orderedMatches = UsageHistoryTrainRegex.Matches(compact)
+            .Cast<Match>()
+            .Select(m => (Index: m.Index, Match: m, IsTrain: true))
+            .Concat(
+                UsageHistoryBusRegex.Matches(compact)
+                    .Cast<Match>()
+                    .Select(m => (Index: m.Index, Match: m, IsTrain: false)))
+            .OrderBy(x => x.Index)
+            .ToList();
+
+        foreach (var item in orderedMatches)
+        {
+            var ok = item.IsTrain
+                ? TryParseColumnarEntry(
+                    item.Match,
+                    referenceDate,
+                    amountGroup: 1,
+                    monthGroup: 2,
+                    departureGroup: 3,
+                    arrivalGroup: 4,
+                    dayGroup: 5,
+                    TransportMode.Train,
+                    seen,
+                    entries,
+                    ref pdfOrder)
+                : TryParseColumnarEntry(
+                    item.Match,
+                    referenceDate,
+                    amountGroup: 1,
+                    monthGroup: 2,
+                    departureGroup: 3,
+                    arrivalGroup: 0,
+                    dayGroup: 4,
                     TransportMode.Bus,
                     seen,
                     entries,

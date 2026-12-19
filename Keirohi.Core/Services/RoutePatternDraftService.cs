@@ -81,6 +81,44 @@ public sealed class RoutePatternDraftService
         RaiseAll();
     }
 
+    public PatternDraftState CaptureDraftState()
+    {
+        EnsureLoaded();
+        return new PatternDraftState
+        {
+            Draft = draft.Select(ClonePattern).ToList(),
+            SelectedId = Selected?.Id,
+            EditorWorking = EditorWorking is null ? null : ClonePattern(EditorWorking),
+        };
+    }
+
+    public void RestoreDraftState(PatternDraftState state)
+    {
+        loaded = true;
+        draft.Clear();
+        foreach (var pattern in state.Draft)
+        {
+            draft.Add(ClonePattern(pattern));
+        }
+
+        if (draft.Count == 0)
+        {
+            draft.Add(NewPattern());
+        }
+
+        var next = !string.IsNullOrEmpty(state.SelectedId)
+            ? draft.FirstOrDefault(p => p.Id == state.SelectedId)
+            : null;
+        Selected = next ?? draft[0];
+        EditorWorking = state.EditorWorking is null
+            ? ClonePattern(Selected)
+            : ClonePattern(state.EditorWorking);
+        RaiseAll();
+        EditorWorkingChanged?.Invoke(this, EventArgs.Empty);
+        EditorWorkingLegsChanged?.Invoke(this, EventArgs.Empty);
+        NotifyDraftChanged();
+    }
+
     public string GetCountLabel()
     {
         var displayCount = CountForDisplay(draft);

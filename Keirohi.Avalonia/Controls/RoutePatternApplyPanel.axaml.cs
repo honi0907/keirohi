@@ -86,7 +86,8 @@ public partial class RoutePatternApplyPanel : UserControl
         }
 
         var countBefore = AppHost.State.Entries.Count;
-        var added = AppHost.State.AddEntries(expanded.Entries);
+        var added = 0;
+        AppHost.Undo.Run(() => added = AppHost.State.AddEntries(expanded.Entries));
         SyncDestinationFromSelection();
 
         var message = $"{added}件を一覧に追加しました。";

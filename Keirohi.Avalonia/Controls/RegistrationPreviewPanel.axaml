@@ -48,6 +48,7 @@
         <StackPanel x:Name="RegisterColumn" Spacing="8">
           <TextBlock x:Name="InactiveRegisterHint" FontSize="11" Opacity="0.65" Text="入力または&#x0a;パターン画面で利用" TextWrapping="Wrap" IsVisible="False"/>
           <TextBlock x:Name="InputRegisterHint" FontSize="11" Opacity="0.75" Text="左の区間を入力し&#x0a;「明細に登録」で追加" TextWrapping="Wrap" IsVisible="False"/>
+          <TextBlock x:Name="ImportRegisterHint" FontSize="11" Opacity="0.75" Text="左の一覧を選び&#x0a;「明細に登録」で追加" TextWrapping="Wrap" IsVisible="False"/>
           <controls:RoutePatternApplyPanel x:Name="PatternApplyPanel" IsVisible="False"/>
           <controls:InlineMessageBanner x:Name="RegisterMessageBanner"/>
         </StackPanel>
@@ -79,7 +80,6 @@
                   Background="#FFF3F2F1" BorderBrush="#FF0078D4">
             <StackPanel Spacing="6">
               <TextBlock x:Name="EntryLimitWarningText" FontSize="12" TextWrapping="Wrap"/>
-              <Button HorizontalAlignment="Left" Content="出力画面を開く" FontSize="12" Click="GoToExportPage_Click"/>
             </StackPanel>
           </Border>
         </StackPanel>
@@ -124,7 +124,15 @@
                       <TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding AmountText}"/>
                     </Grid>
                     <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
-                      <TextBlock Grid.Column="0" Opacity="0.8" Text="{Binding Line2}" TextWrapping="Wrap" Margin="0,0,8,0"/>
+                      <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="0,0,8,0">
+                        <TextBlock Opacity="0.8" Text="{Binding ModeText}"/>
+                        <TextBlock Opacity="0.8" Text="目的地" IsVisible="{Binding HasDestination}"/>
+                        <TextBlock Text="目的地" FontWeight="SemiBold" Foreground="#FFC50F1F"
+                                   IsVisible="{Binding IsDestinationMissing}"/>
+                        <TextBlock Opacity="0.8" Text=": "/>
+                        <TextBlock Opacity="0.8" Text="{Binding DestinationText}" TextWrapping="Wrap"/>
+                        <TextBlock Opacity="0.8" Text="{Binding NoteSuffix}"/>
+                      </StackPanel>
                       <TextBlock Grid.Column="1" VerticalAlignment="Bottom" FontSize="10" Opacity="0.5" Text="PDF"
                                  IsVisible="{Binding FromMobileSuicaPdf}"/>
                     </Grid>

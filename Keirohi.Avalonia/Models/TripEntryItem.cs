@@ -16,7 +16,12 @@ public sealed class TripEntryItem : INotifyPropertyChanged
     public string Id { get; set; } = "";
     public string RouteSummary { get; set; } = "";
     public string AmountText { get; set; } = "";
-    public string Line2 { get; set; } = "";
+    public string ModeText { get; set; } = "";
+    public string DestinationText { get; set; } = "";
+    public string NoteSuffix { get; set; } = "";
+    public bool IsDestinationMissing { get; set; }
+
+    public bool HasDestination => !IsDestinationMissing;
 
     public bool FromMobileSuicaPdf { get; init; }
 
@@ -58,12 +63,17 @@ public sealed class TripEntryItem : INotifyPropertyChanged
     public static TripEntryItem From(TripEntry entry)
     {
         var mode = entry.Mode == TransportMode.Bus ? "バス等" : "電車";
+        var destination = entry.Destination?.Trim() ?? "";
+        var note = entry.Note?.Trim() ?? "";
         return new TripEntryItem
         {
             Id = entry.Id,
             RouteSummary = $"{entry.Date}  {entry.Departure} → {entry.Arrival}",
             AmountText = $"¥{entry.Amount:N0}",
-            Line2 = $"{mode} / 目的地: {entry.Destination}  {entry.Note}",
+            ModeText = $"{mode} / ",
+            DestinationText = destination,
+            NoteSuffix = string.IsNullOrEmpty(note) ? "" : $"  {note}",
+            IsDestinationMissing = string.IsNullOrWhiteSpace(destination),
             FromMobileSuicaPdf = entry.FromMobileSuicaPdf,
         };
     }

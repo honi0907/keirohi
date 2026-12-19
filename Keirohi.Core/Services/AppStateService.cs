@@ -88,6 +88,42 @@ public sealed class AppStateService
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    public EntrySetStore CaptureEntrySetStore() =>
+        JsonSerializer.Deserialize<EntrySetStore>(
+            JsonSerializer.Serialize(entrySetStore, JsonOptions),
+            JsonOptions)!;
+
+    public List<RoutePattern> CapturePatterns() =>
+        JsonSerializer.Deserialize<List<RoutePattern>>(
+            JsonSerializer.Serialize(Patterns, JsonOptions),
+            JsonOptions)!;
+
+    /// <summary>明細セットとパターンだけを控えから戻す。運賃記憶と設定は触らない。</summary>
+    public void RestoreEntrySetsAndPatterns(EntrySetStore store, IReadOnlyList<RoutePattern> patterns)
+    {
+        entrySetStore = JsonSerializer.Deserialize<EntrySetStore>(
+            JsonSerializer.Serialize(store, JsonOptions),
+            JsonOptions)!;
+        if (entrySetStore.Sets.Count == 0)
+        {
+            var fallback = new EntrySet { Name = "セット 1" };
+            entrySetStore.Sets.Add(fallback);
+            entrySetStore.ActiveSetId = fallback.Id;
+        }
+        else if (entrySetStore.Sets.All(s => s.Id != entrySetStore.ActiveSetId))
+        {
+            entrySetStore.ActiveSetId = entrySetStore.Sets[0].Id;
+        }
+
+        Patterns = JsonSerializer.Deserialize<List<RoutePattern>>(
+            JsonSerializer.Serialize(patterns, JsonOptions),
+            JsonOptions)!;
+        lastAddedEntryIdForUiFocus = null;
+        SaveEntrySets();
+        SaveJson(patternsPath, Patterns);
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
     public FareIndexService GetFareIndex() => FareIndexService.BuildFromMemory(fareMemoryRows);
 
     public void RememberFare(string departure, string arrival, int amount)

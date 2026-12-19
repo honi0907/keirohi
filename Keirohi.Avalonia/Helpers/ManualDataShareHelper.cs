@@ -94,6 +94,7 @@ public static class ManualDataShareHelper
             LocalDataSyncBackupService.CreatePreSyncBackup();
             var json = await File.ReadAllTextAsync(path);
             AppHost.State.ImportManualShareJson(json);
+            AppHost.AfterExternalDataReload();
             return (true, "JSON を取り込みました。");
         }
         catch (Exception ex)

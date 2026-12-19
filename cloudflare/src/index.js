@@ -22,6 +22,9 @@ async function route(request, env, url) {
   if (request.method === "POST" && path === "/setup") {
     return setup(request, env);
   }
+  if (request.method === "POST" && path === "/signup") {
+    return signup(request, env);
+  }
   if (request.method === "POST" && path === "/login") {
     return login(request, env);
   }
@@ -70,6 +73,25 @@ async function setup(request, env) {
   }
   await insertUser(env, email, password, "admin");
   return json({ ok: true });
+}
+
+async function signup(request, env) {
+  const body = await request.json();
+  const email = normalizeEmail(body.email);
+  const password = String(body.password || "");
+  if (!email || password.length < 8) {
+    return json({ ok: false, error: "メールと8文字以上のパスワードが必要です。" }, 400);
+  }
+  const existing = await env.DB.prepare("SELECT id FROM users WHERE email = ?").bind(email).first();
+  if (existing) {
+    return json({ ok: false, error: "そのメールは既にあります。" }, 409);
+  }
+  const id = await insertUser(env, email, password, "user");
+  const token = crypto.randomUUID() + crypto.randomUUID().replaceAll("-", "");
+  await env.DB.prepare(
+    "INSERT INTO sessions (token, user_id, created_at) VALUES (?, ?, ?)"
+  ).bind(token, id, new Date().toISOString()).run();
+  return json({ ok: true, token, email, role: "user" });
 }
 
 async function login(request, env) {
@@ -221,6 +243,7 @@ async function insertUser(env, email, password, role) {
   await env.DB.prepare(
     "INSERT INTO users (id, email, password_hash, role, disabled, created_at) VALUES (?, ?, ?, ?, 0, ?)"
   ).bind(id, email, hash, role, new Date().toISOString()).run();
+  return id;
 }
 
 function normalizeEmail(value) {

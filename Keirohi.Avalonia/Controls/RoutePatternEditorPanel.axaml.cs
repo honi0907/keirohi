@@ -321,21 +321,32 @@ public partial class RoutePatternEditorPanel : UserControl
             return;
         }
 
-        working.Legs.Remove(leg);
-        if (working.Legs.Count == 0)
+        AppHost.Undo.Run(() =>
         {
-            working.Legs.Add(new RoutePatternLeg());
-        }
+            working.Legs.Remove(leg);
+            if (working.Legs.Count == 0)
+            {
+                working.Legs.Add(new RoutePatternLeg());
+            }
 
-        RebuildLegCards();
-        draft.NotifyEditorWorkingLegsChanged();
+            RebuildLegCards();
+            draft.NotifyEditorWorkingLegsChanged();
+        });
     }
 
     private void AddLeg_Click(object? sender, RoutedEventArgs e)
     {
-        EditorWorking?.Legs.Add(new RoutePatternLeg());
-        RebuildLegCards();
-        draft.NotifyEditorWorkingLegsChanged();
+        if (EditorWorking is null)
+        {
+            return;
+        }
+
+        AppHost.Undo.Run(() =>
+        {
+            EditorWorking.Legs.Add(new RoutePatternLeg());
+            RebuildLegCards();
+            draft.NotifyEditorWorkingLegsChanged();
+        });
     }
 
     private async void CreateReverse_Click(object? sender, RoutedEventArgs e)
@@ -354,12 +365,15 @@ public partial class RoutePatternEditorPanel : UserControl
             return;
         }
 
-        RoutePatternReverseHelper.ApplyInPlace(working);
-        suppressNameSync = true;
-        PatternNameBox.Text = working.Name;
-        suppressNameSync = false;
-        RebuildLegCards();
-        draft.NotifyEditorWorkingLegsChanged();
+        AppHost.Undo.Run(() =>
+        {
+            RoutePatternReverseHelper.ApplyInPlace(working);
+            suppressNameSync = true;
+            PatternNameBox.Text = working.Name;
+            suppressNameSync = false;
+            RebuildLegCards();
+            draft.NotifyEditorWorkingLegsChanged();
+        });
     }
 
     public async Task SavePatternsAsync()
@@ -384,9 +398,15 @@ public partial class RoutePatternEditorPanel : UserControl
 
             if (choice == "secondary")
             {
-                draft.CommitEditorWorking();
-                var (splitCount, lastAddedId) = draft.SaveChangedPatternsAsSeparate();
-                var count = draft.SaveToDisk(lastAddedId);
+                var splitCount = 0;
+                var count = 0;
+                AppHost.Undo.Run(() =>
+                {
+                    draft.CommitEditorWorking();
+                    var saved = draft.SaveChangedPatternsAsSeparate();
+                    splitCount = saved.AddedCount;
+                    count = draft.SaveToDisk(saved.LastAddedPatternId);
+                });
                 SaveMessageBanner.Show(
                     splitCount == 0
                         ? "保存できるパターンがありません。名称または区間を入力してください。"
@@ -401,8 +421,12 @@ public partial class RoutePatternEditorPanel : UserControl
             }
         }
 
-        draft.CommitEditorWorking();
-        var savedCount = draft.SaveToDisk();
+        var savedCount = 0;
+        AppHost.Undo.Run(() =>
+        {
+            draft.CommitEditorWorking();
+            savedCount = draft.SaveToDisk();
+        });
         SaveMessageBanner.Show(
             savedCount == 0
                 ? "保存できるパターンがありません。名称または区間を入力してください。"
