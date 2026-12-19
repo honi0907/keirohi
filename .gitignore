@@ -21,3 +21,6 @@ Keirohi.Updates/obj/
 **/google-oauth-client.json
 !Keirohi.Avalonia/Assets/google-oauth-client.json
 **/google-oauth-tokens/
+
+cloudflare/.wrangler/
+cloudflare/.dev.vars

@@ -38,8 +38,155 @@ public partial class SettingsView : UserControl
         RefreshMobileWebQrImage();
         VersionText.Text = $"現在のバージョン: {AppVersionReader.GetCurrentVersion()}";
         RefreshJsonImportBackupUi();
+        RefreshSyncPanels();
         RefreshDriveSyncUi();
         _ = RefreshDriveAccountEmailIfNeededAsync();
+        _ = RefreshCloudflareUsersAsync();
+    }
+
+    private bool suppressProviderChange;
+
+    private void RefreshSyncPanels()
+    {
+        var prefs = CloudflareSyncService.Load();
+        var google = string.Equals(prefs.Provider, "google", StringComparison.OrdinalIgnoreCase);
+        if (SyncProviderBox.Items.Count == 0)
+        {
+            SyncProviderBox.Items.Add("Cloudflare");
+            SyncProviderBox.Items.Add("Google Drive");
+        }
+
+        suppressProviderChange = true;
+        SyncProviderBox.SelectedIndex = google ? 1 : 0;
+        suppressProviderChange = false;
+        CloudflareSyncPanel.IsVisible = !google;
+        GoogleDriveSyncPanel.IsVisible = google;
+        if (google)
+        {
+            return;
+        }
+
+        CloudflareApiUrlBox.Text = prefs.ApiBaseUrl;
+        CloudflareEmailBox.Text = prefs.Email ?? "";
+        var syncTime = CloudSyncSettingsHelper.FormatSyncTime(prefs.LastSyncedAt);
+        CloudflareStatusText.Text = string.IsNullOrWhiteSpace(prefs.Token)
+            ? $"未ログイン · 前回同期: {syncTime}"
+            : $"ログイン: {prefs.Email}（{prefs.Role}） · 前回同期: {syncTime}";
+        CloudflareAdminPanel.IsVisible = prefs.Role == "admin";
+    }
+
+    private void SyncProviderBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (suppressProviderChange || SyncProviderBox.SelectedIndex < 0)
+        {
+            return;
+        }
+
+        CloudflareSyncService.SaveProvider(SyncProviderBox.SelectedIndex == 1 ? "google" : "cloudflare");
+        RefreshSyncPanels();
+    }
+
+    private void SaveCloudflareApiUrl() =>
+        CloudflareSyncService.SaveApiBaseUrl(CloudflareApiUrlBox.Text ?? "");
+
+    private async void CloudflareSetup_Click(object? sender, RoutedEventArgs e)
+    {
+        SaveCloudflareApiUrl();
+        var owner = TopLevel.GetTopLevel(this) as Window ?? AppHost.MainWindowInstance;
+        var (ok, message) = await CloudflareSyncService.SetupAdminAsync(
+            CloudflareEmailBox.Text ?? "",
+            CloudflarePasswordBox.Text ?? "",
+            CloudflareSetupTokenBox.Text ?? "");
+        UpdateStatusText.Text = message;
+        if (!ok)
+        {
+            await DialogService.ShowOkAsync("管理者の作成", message, owner);
+        }
+    }
+
+    private async void CloudflareSignIn_Click(object? sender, RoutedEventArgs e)
+    {
+        SaveCloudflareApiUrl();
+        var owner = TopLevel.GetTopLevel(this) as Window ?? AppHost.MainWindowInstance;
+        var (ok, message) = await CloudflareSyncService.LoginAsync(
+            CloudflareEmailBox.Text ?? "",
+            CloudflarePasswordBox.Text ?? "");
+        UpdateStatusText.Text = message;
+        RefreshSyncPanels();
+        await RefreshCloudflareUsersAsync();
+        if (!ok)
+        {
+            await DialogService.ShowOkAsync("ログイン", message, owner);
+        }
+    }
+
+    private async void CloudflareSignOut_Click(object? sender, RoutedEventArgs e)
+    {
+        await CloudflareSyncService.LogoutAsync();
+        UpdateStatusText.Text = "ログアウトしました。";
+        RefreshSyncPanels();
+    }
+
+    private async void CloudflareSyncNow_Click(object? sender, RoutedEventArgs e)
+    {
+        SaveCloudflareApiUrl();
+        var owner = TopLevel.GetTopLevel(this) as Window ?? AppHost.MainWindowInstance;
+        UpdateStatusText.Text = "クラウドと同期しています…";
+        var message = await CloudSyncSettingsHelper.RunCloudflareSyncNowAsync(owner);
+        UpdateStatusText.Text = message;
+        RefreshSyncPanels();
+        RefreshJsonImportBackupUi();
+    }
+
+    private async void CloudflareAddUser_Click(object? sender, RoutedEventArgs e)
+    {
+        var (ok, message) = await CloudflareSyncService.CreateUserAsync(
+            CloudflareNewUserEmailBox.Text ?? "",
+            CloudflareNewUserPasswordBox.Text ?? "");
+        UpdateStatusText.Text = message;
+        if (ok)
+        {
+            CloudflareNewUserEmailBox.Text = "";
+            CloudflareNewUserPasswordBox.Text = "";
+        }
+
+        await RefreshCloudflareUsersAsync();
+    }
+
+    private async void CloudflareDisableUser_Click(object? sender, RoutedEventArgs e)
+    {
+        var (ok, message) = await CloudflareSyncService.DisableUserAsync(CloudflareManageUserIdBox.Text ?? "");
+        UpdateStatusText.Text = message;
+        if (ok)
+        {
+            await RefreshCloudflareUsersAsync();
+        }
+    }
+
+    private async void CloudflareResetPassword_Click(object? sender, RoutedEventArgs e)
+    {
+        var (ok, message) = await CloudflareSyncService.ResetPasswordAsync(
+            CloudflareManageUserIdBox.Text ?? "",
+            CloudflareNewUserPasswordBox.Text ?? "");
+        UpdateStatusText.Text = message;
+    }
+
+    private async Task RefreshCloudflareUsersAsync()
+    {
+        var prefs = CloudflareSyncService.Load();
+        if (prefs.Role != "admin")
+        {
+            CloudflareUserListText.Text = "";
+            return;
+        }
+
+        var users = await CloudflareSyncService.ListUsersAsync();
+        CloudflareUserListText.Text = users.Count == 0
+            ? "ユーザーはいません。"
+            : string.Join(
+                "\n",
+                users.Select(user =>
+                    $"{user.Email} · {user.Role}{(user.Disabled != 0 ? " · 停止" : "")}\n{user.Id}"));
     }
 
     private void RefreshMobileWebQrImage()

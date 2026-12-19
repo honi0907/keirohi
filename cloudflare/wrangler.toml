@@ -1,0 +1,13 @@
+name = "keirohi-sync"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "keirohi-sync"
+database_id = "4cb84833-e1e0-48ea-8aec-af69b83d3be8"
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "keirohi-sync"

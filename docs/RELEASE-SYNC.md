@@ -7,6 +7,7 @@
 
 | Version | main push | Win Setup | Mac DMG | メモ |
 |---------|-----------|-----------|---------|------|
+| 1.2.2   | 未         | 未         | 未         | Cloudflare 同期 |
 | 1.2.1   | 済         | 済         | 未         | 乗換案内の WebView2 を AppData へ |
 | 1.2.0   | 済         | 済         | 未         | デスクトップ OAuth を同梱 |
 | 1.1.9   | 未         | 済         | 未         | Release pending |
@@ -18,7 +19,9 @@
 詳細な変更内容は GitHub Release の notes と `git log` を参照。WinUI 凍結メモは [avalonia-mac-changes-for-winui.md](./avalonia-mac-changes-for-winui.md)。
 
 ## Next steps
-- [ ] **Mac:** `git pull` -> DMG build -> `./scripts/upload-avalonia-macos-release.sh` (tag **v1.2.1**)
+- [ ] **Mac:** `git pull` -> DMG build -> `./scripts/upload-avalonia-macos-release.sh` (tag **v1.2.2**)
+- [ ] **Windows:** `.\scripts\Build-Release-Avalonia.ps1` (tag **v1.2.2**)
+- [ ] **main:** commit and `git push origin main`
 - [ ] After the steps above, skim the table (Release scripts update it automatically)
 
 ## ルール（3 行）

@@ -191,6 +191,49 @@
 
           <Border Classes="settingsSection" Background="#FFFFFFFF">
             <StackPanel Spacing="8">
+              <TextBlock FontSize="16" FontWeight="SemiBold" Text="同期"/>
+              <TextBlock Opacity="0.85" Text="同期先"/>
+              <ComboBox x:Name="SyncProviderBox" SelectionChanged="SyncProviderBox_SelectionChanged"/>
+              <StackPanel x:Name="CloudflareSyncPanel" Spacing="8">
+                <TextBlock Opacity="0.75"
+                           Text="メールとパスワードでログインし、keirohi-sync.json を同期します。"
+                           TextWrapping="Wrap"/>
+                <TextBlock Opacity="0.85" Text="API の URL"/>
+                <TextBox x:Name="CloudflareApiUrlBox" Watermark="https://keirohi-sync.example.workers.dev"/>
+                <TextBlock Opacity="0.85" Text="メール"/>
+                <TextBox x:Name="CloudflareEmailBox"/>
+                <TextBlock Opacity="0.85" Text="パスワード"/>
+                <TextBox x:Name="CloudflarePasswordBox" PasswordChar="*"/>
+                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                  <Button Grid.Column="0" Content="ログイン" Classes="settingsActionButton" Click="CloudflareSignIn_Click"/>
+                  <Button Grid.Column="1" Content="ログアウト" Classes="settingsActionButton" Click="CloudflareSignOut_Click"/>
+                  <Button Grid.Column="2" Content="今すぐ同期" Classes="settingsActionButton accent" Click="CloudflareSyncNow_Click"/>
+                </Grid>
+                <TextBlock x:Name="CloudflareStatusText" Opacity="0.75" FontSize="12" TextWrapping="Wrap"/>
+                <StackPanel Spacing="8">
+                  <TextBlock Opacity="0.85" Text="初回の管理者（セットアップトークン）"/>
+                  <TextBox x:Name="CloudflareSetupTokenBox" PasswordChar="*" Watermark="SETUP_TOKEN"/>
+                  <Button Content="管理者を作成" Classes="settingsActionButton" HorizontalAlignment="Left" Click="CloudflareSetup_Click"/>
+                </StackPanel>
+                <StackPanel x:Name="CloudflareAdminPanel" Spacing="8" IsVisible="False">
+                  <TextBlock FontWeight="SemiBold" Text="管理者"/>
+                  <TextBlock Opacity="0.75" Text="アカウントの追加、停止、パスワード再発行です。交通費の中身は見えません。" TextWrapping="Wrap"/>
+                  <TextBox x:Name="CloudflareNewUserEmailBox" Watermark="追加するメール"/>
+                  <TextBox x:Name="CloudflareNewUserPasswordBox" PasswordChar="*" Watermark="パスワード（8文字以上）"/>
+                  <Button Content="ユーザーを追加" Classes="settingsActionButton" HorizontalAlignment="Left" Click="CloudflareAddUser_Click"/>
+                  <TextBlock x:Name="CloudflareUserListText" Opacity="0.8" FontSize="12" TextWrapping="Wrap"/>
+                  <TextBox x:Name="CloudflareManageUserIdBox" Watermark="対象ユーザーの ID"/>
+                  <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                    <Button Grid.Column="0" Content="停止" Classes="settingsActionButton" Click="CloudflareDisableUser_Click"/>
+                    <Button Grid.Column="1" Content="パスワード再発行" Classes="settingsActionButton" Click="CloudflareResetPassword_Click"/>
+                  </Grid>
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <Border x:Name="GoogleDriveSyncPanel" Classes="settingsSection" Background="#FFFFFFFF">
+            <StackPanel Spacing="8">
               <TextBlock FontSize="16" FontWeight="SemiBold" Text="Google Drive"/>
               <TextBlock Opacity="0.75"
                          Text="Drive 上の keirohi-sync.json を同期します。ボタンを押すと更新日時を確認し、送るか受け取るか選べます。"

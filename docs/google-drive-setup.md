@@ -1,5 +1,9 @@
 # Google Drive 同期のセットアップ（1 から）
 
+現行の同期先は **Cloudflare** です。手順は [cloudflare-sync.md](./cloudflare-sync.md)。
+
+Google Drive に戻すときは、PC の設定またはスマホの「データの同期」で同期先を **Google Drive** にします。ログインと「今すぐ同期」はこれまでと同じです。実装（`GoogleDriveSyncService` と `web/drive-sync.js`）は残してあります。
+
 個人の Google アカウントの Drive に **`keirohi-sync.json`** を置き、PC（Avalonia）とモバイル Web で同期します。  
 社内 Workspace の「内部アプリ」は **不要** です（個人 Gmail で十分）。
 

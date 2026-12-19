@@ -82,6 +82,56 @@ internal static class CloudSyncSettingsHelper
             "「Drive から受け取る」は Drive の内容でこの PC を上書きします。";
     }
 
+    public static async Task<string> RunCloudflareSyncNowAsync(Window? owner)
+    {
+        var preview = await CloudflareSyncService.InspectAsync();
+        if (!preview.Ok)
+        {
+            return preview.Message;
+        }
+
+        var choice = await DialogService.ShowThreeButtonAsync(
+            "同期",
+            BuildCloudflareChoiceMessage(preview),
+            "クラウドに送る",
+            "クラウドから受け取る",
+            "キャンセル",
+            owner,
+            520);
+        if (choice is not ("primary" or "secondary"))
+        {
+            return "同期をキャンセルしました。";
+        }
+
+        var resolution = choice == "primary"
+            ? CloudSyncConflictChoice.PushLocal
+            : CloudSyncConflictChoice.TakeRemote;
+        var result = await CloudflareSyncService.SyncAsync(resolution);
+        if (result.Reloaded)
+        {
+            AppHost.State.ReloadAfterExternalRestore();
+            AppThemeHelper.Apply(AppHost.State.Settings);
+        }
+
+        return result.Message;
+    }
+
+    private static string BuildCloudflareChoiceMessage(GoogleDriveSyncPreview preview)
+    {
+        var remoteTime = preview.RemoteExists
+            ? FormatSyncTime(preview.DriveModifiedAt)
+            : "同期ファイルなし";
+        var localTime = FormatSyncTime(preview.LocalDataWrittenAt);
+        var lastSync = FormatSyncTime(preview.LastSyncedAt);
+        return
+            $"クラウドの更新日時: {remoteTime}\n" +
+            $"この PC の更新日時: {localTime}\n" +
+            $"前回の同期: {lastSync}\n\n" +
+            $"{preview.Hint}\n\n" +
+            "「クラウドに送る」はこの PC の内容でクラウドを上書きします。\n" +
+            "「クラウドから受け取る」はクラウドの内容でこの PC を上書きします。";
+    }
+
     public static Task<(bool Ok, string Message)> TryDriveSignInAsync() =>
         GoogleDriveSyncService.SignInAsync();
 
