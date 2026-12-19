@@ -1,0 +1,143 @@
+# Mac DMG only. Windows Setup stays on the local Build-Release-Avalonia.ps1 path.
+# Do not run this on ordinary main pushes (macOS minutes).
+#
+# Signing (not enabled yet):
+# - macOS: Developer ID codesign -> notarytool submit -> stapler staple
+# - Store certs and passwords in GitHub Secrets only; never put them in YAML.
+# - If those secrets are absent, keep the current ad-hoc codesign --sign - path
+#   in scripts/bundle-avalonia-macos-app.sh so the build still succeeds.
+
+name: Build Mac DMG
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "keirohi-avalonia Release tag (default: v + csproj Version)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-dmg
+  cancel-in-progress: false
+
+jobs:
+  dmg:
+    runs-on: macos-latest
+    env:
+      RELEASE_REPO: honi0907/keirohi-avalonia
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Require KEIROHI_AVALONIA_GH_TOKEN
+        env:
+          KEIROHI_AVALONIA_GH_TOKEN: ${{ secrets.KEIROHI_AVALONIA_GH_TOKEN }}
+        run: |
+          if [[ -z "${KEIROHI_AVALONIA_GH_TOKEN}" ]]; then
+            echo "Missing secret KEIROHI_AVALONIA_GH_TOKEN (PAT that can upload Release assets to ${RELEASE_REPO})." >&2
+            exit 1
+          fi
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Resolve version and tag
+        id: meta
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+        run: |
+          version="$(sed -n 's:.*<Version>\([^<]*\)</Version>.*:\1:p' Keirohi.Avalonia/Keirohi.Avalonia.csproj | head -1)"
+          if [[ -z "$version" ]]; then
+            echo "Version not found in Keirohi.Avalonia.csproj" >&2
+            exit 1
+          fi
+          tag="${INPUT_TAG:-}"
+          if [[ -z "$tag" && "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            tag="${GITHUB_REF_NAME}"
+          fi
+          if [[ -z "$tag" ]]; then
+            tag="v${version}"
+          fi
+          if [[ "$tag" != v* ]]; then
+            tag="v${tag}"
+          fi
+          if [[ "$tag" != "v${version}" ]]; then
+            echo "Tag ${tag} does not match csproj Version ${version}." >&2
+            exit 1
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "Building Mac DMG for ${tag}"
+
+      - name: Ensure Mac app icon
+        run: |
+          chmod +x scripts/build-app-icon-macos.sh \
+            scripts/build-publish-avalonia-macos.sh \
+            scripts/bundle-avalonia-macos-app.sh \
+            scripts/create-avalonia-macos-dmg.sh \
+            scripts/upload-avalonia-macos-release.sh
+          if [[ ! -f Keirohi.Avalonia/Assets/AppIcon.icns ]]; then
+            ./scripts/build-app-icon-macos.sh
+          fi
+
+      - name: Build osx-arm64 and osx-x64 DMGs
+        run: |
+          for runtime in osx-arm64 osx-x64; do
+            ./scripts/build-publish-avalonia-macos.sh "$runtime"
+            ./scripts/bundle-avalonia-macos-app.sh "$runtime"
+            ./scripts/create-avalonia-macos-dmg.sh "$runtime"
+          done
+
+      - name: Verify DMG files
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          for runtime in osx-arm64 osx-x64; do
+            dmg="dist/Keirohi-${VERSION}-${runtime}.dmg"
+            if [[ ! -f "$dmg" ]]; then
+              echo "Missing $dmg" >&2
+              exit 1
+            fi
+            size="$(wc -c < "$dmg" | tr -d ' ')"
+            if [[ "$size" -le 0 ]]; then
+              echo "$dmg is empty" >&2
+              exit 1
+            fi
+            echo "$dmg size=${size}"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: keirohi-macos-dmg-${{ steps.meta.outputs.version }}
+          path: dist/Keirohi-${{ steps.meta.outputs.version }}-osx-*.dmg
+          if-no-files-found: error
+
+      - name: Require existing Windows Release
+        env:
+          GH_TOKEN: ${{ secrets.KEIROHI_AVALONIA_GH_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          if ! gh release view "$TAG" --repo "$RELEASE_REPO" >/dev/null; then
+            echo "Release ${TAG} does not exist on ${RELEASE_REPO}. Create the Windows Setup Release first." >&2
+            exit 1
+          fi
+
+      - name: Upload DMGs to existing Release
+        env:
+          GH_TOKEN: ${{ secrets.KEIROHI_AVALONIA_GH_TOKEN }}
+          KEIROHI_RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+          SKIP_RELEASE_SYNC: "1"
+        run: ./scripts/upload-avalonia-macos-release.sh
+
+      # TODO: when Apple Developer ID secrets exist, replace ad-hoc signing:
+      #   codesign --force --options runtime --sign "Developer ID Application: ..." Keirohi.app
+      #   xcrun notarytool submit dist/*.dmg --wait
+      #   xcrun stapler staple dist/*.dmg
+      # Skip those steps when the secrets are empty so unsigned builds still succeed.

@@ -3,7 +3,7 @@
 **正:** [Keirohi.Avalonia/Keirohi.Avalonia.csproj](../Keirohi.Avalonia/Keirohi.Avalonia.csproj) の `<Version>` = GitHub [keirohi-avalonia](https://github.com/honi0907/keirohi-avalonia) の tag `vX.Y.Z`  
 **ソース:** [honi0907/keirohi](https://github.com/honi0907/keirohi) の `main`（遅れている側は先に `git pull`）
 
-**自動更新:** `Build-Release-Avalonia.ps1`（Win）と `upload-avalonia-macos-release.sh`（Mac）がこの表と「次にやること」を更新します。Version 変更時は `.\scripts\Update-ReleaseSync.ps1 -EnsureRow -RefreshTodos` を実行。
+**自動更新:** `Build-Release-Avalonia.ps1`（Win）と `upload-avalonia-macos-release.sh`（Mac 実機）がこの表と「次にやること」を更新します。Mac DMG は GitHub Actions の **Build Mac DMG** でも作れます（通常の main push では走らない）。Actions 成功後は Windows で `.\scripts\Update-ReleaseSync.ps1 -Set MacDmg -Value Synced -RefreshTodos` を実行。Version 変更時は `.\scripts\Update-ReleaseSync.ps1 -EnsureRow -RefreshTodos` を実行。
 
 | Version | main push | Win Setup | Mac DMG | メモ |
 |---------|-----------|-----------|---------|------|
@@ -20,13 +20,13 @@
 詳細な変更内容は GitHub Release の notes と `git log` を参照。WinUI 凍結メモは [avalonia-mac-changes-for-winui.md](./avalonia-mac-changes-for-winui.md)。
 
 ## Next steps
-- [ ] **Mac:** `git pull` -> DMG build -> `./scripts/upload-avalonia-macos-release.sh` (tag **v1.2.3**)
+- [ ] **Mac:** GitHub Actions **Build Mac DMG** を実行するか、Mac 実機で DMG を作って upload (tag **v1.2.3**)
 - [ ] After the steps above, skim the table (Release scripts update it automatically)
 
 ## ルール（3 行）
 
 1. **先行** = `main` に push 済み & csproj `Version` が新しい（Release タグと一致）。
-2. **遅れ側** = `git pull` → 同じ Version でビルド → 同じ tag に Setup または DMG を載せる。
+2. **遅れ側** = `git pull` → 同じ Version でビルド → 同じ tag に Setup または DMG を載せる。Mac は Actions の **Build Mac DMG** でもよい。
 3. **Version を上げるのは Release を出す側だけ**（もう一方は pull して追従）。
 
 新しい PC で Release する前: [windows-release-checklist.md](./windows-release-checklist.md)

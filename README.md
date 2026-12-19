@@ -48,7 +48,7 @@ Release ビルド（`Build-Release-Avalonia.ps1`）では自動実行されま�
 | プラットフォーム | リポジトリ | スクリプト | 成果物 |
 |------------------|------------|------------|--------|
 | Windows | [honi0907/keirohi-avalonia](https://github.com/honi0907/keirohi-avalonia) | `.\scripts\Build-Release-Avalonia.ps1` | `Keirohi.Avalonia-<version>-x64-Setup.exe` |
-| Mac | 同上 | `scripts/upload-avalonia-macos-release.sh` 等 | `.dmg` |
+| Mac | 同上 | GitHub Actions `Build Mac DMG`、または実機の `scripts/upload-avalonia-macos-release.sh` 等 | `.dmg` |
 
 **Inno Setup 6** で Windows インストーラを生成。`-SkipGitHub` でローカルのみ、`gh` ログイン済みなら `v<Version>` の Release を作成。
 
@@ -85,9 +85,19 @@ chmod +x scripts/build-publish-avalonia-macos.sh \
 ./scripts/create-avalonia-macos-dmg.sh
 ```
 
-**Gatekeeper（未公証ビルド）:** `xattr -cr /Applications/Keirohi.app` または右クリック →「開く」。
+**Gatekeeper（未公証ビルド）:** `xattr -cr /Applications/Keirohi.app` または右クリック →「開く」。DMG 内から直接起動しない。
 
-**GitHub Release に Mac DMG:**
+**GitHub Actions で Mac DMG（Mac 実機が無くても可）:**
+
+通常の `main` push では macOS ジョブは走りません。Windows Setup を [keirohi-avalonia](https://github.com/honi0907/keirohi-avalonia) の同じ `v<Version>` に出したあと:
+
+1. リポジトリ [honi0907/keirohi](https://github.com/honi0907/keirohi) の Secret `KEIROHI_AVALONIA_GH_TOKEN` に、keirohi-avalonia の Release 資産を上げられる PAT を入れる。
+2. Actions の **Build Mac DMG** を手動実行する。tag は空なら csproj の Version。既存 Release が無いときは失敗する。
+3. 将来、ソース側に `v*` タグを push しても同じ workflow が走る。
+
+成果物は `Keirohi-<version>-osx-arm64.dmg` と `Keirohi-<version>-osx-x64.dmg`。今は未署名（ad-hoc）です。
+
+**Mac 実機で GitHub Release に載せる場合:**
 
 ```bash
 gh auth login

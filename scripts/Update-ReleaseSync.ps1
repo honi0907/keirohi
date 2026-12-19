@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Version = "",
     [ValidateSet("", "WinSetup", "MacDmg", "MainPush")]
     [string]$Set = "",
@@ -160,7 +160,7 @@ if ($RefreshTodos -or $Set) {
     $ver = $latest.Version
     $tag = "v$ver"
     if ($latest.MacDmg -ne $LabelSynced) {
-        $todoLines.Add("- [ ] **Mac:** ``git pull`` -> DMG build -> ``./scripts/upload-avalonia-macos-release.sh`` (tag **$tag**)")
+        $todoLines.Add("- [ ] **Mac:** GitHub Actions **Build Mac DMG** を実行するか、Mac 実機で DMG を作って upload (tag **$tag**)")
     }
     if ($latest.WinSetup -ne $LabelSynced) {
         $todoLines.Add("- [ ] **Windows:** ``.\scripts\Build-Release-Avalonia.ps1`` (tag **$tag**)")
