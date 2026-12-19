@@ -7,7 +7,7 @@
 
 | Version | main push | Win Setup | Mac DMG | メモ |
 |---------|-----------|-----------|---------|------|
-| 1.2.3   | 済         | 済         | 未         | 自動同期・取り消し・PDF取込 |
+| 1.2.3   | 済         | 済         | 済         | 自動同期・取り消し・PDF取込 |
 | 1.2.2   | 済         | 済         | 未         | Cloudflare 同期 |
 | 1.2.1   | 済         | 済         | 未         | 乗換案内の WebView2 を AppData へ |
 | 1.2.0   | 済         | 済         | 未         | デスクトップ OAuth を同梱 |
@@ -20,8 +20,7 @@
 詳細な変更内容は GitHub Release の notes と `git log` を参照。WinUI 凍結メモは [avalonia-mac-changes-for-winui.md](./avalonia-mac-changes-for-winui.md)。
 
 ## Next steps
-- [ ] **Mac:** GitHub Actions **Build Mac DMG** を実行するか、Mac 実機で DMG を作って upload (tag **v1.2.3**)
-- [ ] After the steps above, skim the table (Release scripts update it automatically)
+- [x] **v1.2.3** Win Setup / Mac DMG / main synced per table
 
 ## ルール（3 行）
 
